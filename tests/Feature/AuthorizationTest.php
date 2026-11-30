@@ -39,6 +39,8 @@ class AuthorizationTest extends TestCase
 
     public function test_admin_can_access_admin_dashboard(): void
     {
+        $this->withoutVite();
+
         $admin = User::factory()->admin()->create();
 
         $response = $this->actingAs($admin)->get(route('admin.dashboard'));

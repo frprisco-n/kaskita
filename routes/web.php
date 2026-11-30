@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\MemberController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +33,12 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/dashboard', function () {
                 return view('admin.dashboard');
             })->name('dashboard');
+
+            Route::get('/members', [MemberController::class, 'index'])
+                ->name('members.index');
+
+            Route::get('/members/{member}', [MemberController::class, 'show'])
+                ->name('members.show');
         });
 
     // Member routes.

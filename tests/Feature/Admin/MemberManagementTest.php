@@ -4,7 +4,10 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Member;
 use App\Models\User;
+use Illuminate\Events\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 use Tests\TestCase;
 
 class MemberManagementTest extends TestCase
@@ -321,5 +324,350 @@ class MemberManagementTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.members.show', ['member' => 999999]))
             ->assertNotFound();
+    }
+
+    public function test_guest_cannot_access_create_member_page_or_store_member(): void
+    {
+        $this->get(route('admin.members.create'))
+            ->assertRedirect(route('login'));
+
+        $this->post(route('admin.members.store'), [
+            'name' => 'Anggota Baru',
+            'email' => 'baru@kaskita.test',
+            'member_number' => 'MBR-NEW-01',
+            'joined_at' => now()->toDateString(),
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertRedirect(route('login'));
+
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('members', 0);
+    }
+
+    public function test_member_cannot_access_create_member_page_or_store_member(): void
+    {
+        $memberUser = User::factory()->member()->create();
+
+        $this->actingAs($memberUser)
+            ->get(route('admin.members.create'))
+            ->assertForbidden();
+
+        $this->actingAs($memberUser)
+            ->post(route('admin.members.store'), [
+                'name' => 'Anggota Baru',
+                'email' => 'baru@kaskita.test',
+                'member_number' => 'MBR-NEW-01',
+                'joined_at' => now()->toDateString(),
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('members', 0);
+    }
+
+    public function test_inactive_admin_cannot_access_create_member_page_or_store_member(): void
+    {
+        $inactiveAdmin = User::factory()->admin()->inactive()->create();
+
+        $createResponse = $this->actingAs($inactiveAdmin)
+            ->get(route('admin.members.create'));
+
+        $createResponse->assertRedirect(route('login'));
+        $createResponse->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $storeResponse = $this->actingAs($inactiveAdmin)
+            ->post(route('admin.members.store'), [
+                'name' => 'Anggota Baru',
+                'email' => 'baru@kaskita.test',
+                'member_number' => 'MBR-NEW-01',
+                'joined_at' => now()->toDateString(),
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ]);
+
+        $storeResponse->assertRedirect(route('login'));
+        $storeResponse->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('members', 0);
+    }
+
+    public function test_admin_can_view_create_member_page(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.members.create'));
+
+        $response->assertOk();
+        $response->assertViewIs('admin.members.create');
+        $response->assertSee('Tambah Anggota');
+    }
+
+    public function test_admin_can_create_member_with_linked_user_account_and_member_can_log_in(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $response = $this->actingAs($admin)->post(route('admin.members.store'), [
+            'name' => '  Nadia Kusuma  ',
+            'email' => '  Nadia.Kusuma@KasKita.Test  ',
+            'member_number' => '  MBR-2026-001  ',
+            'joined_at' => '2026-01-10',
+            'password' => 'SecretPass123',
+            'password_confirmation' => 'SecretPass123',
+        ]);
+
+        $user = User::where('email', 'nadia.kusuma@kaskita.test')->first();
+        $this->assertNotNull($user);
+        $this->assertSame('Nadia Kusuma', $user->name);
+        $this->assertSame('member', $user->role);
+        $this->assertTrue($user->is_active);
+        $this->assertNotSame('SecretPass123', $user->password);
+        $this->assertTrue(Hash::check('SecretPass123', $user->password));
+
+        $member = $user->member;
+        $this->assertNotNull($member);
+        $this->assertSame($user->id, $member->user_id);
+        $this->assertSame('MBR-2026-001', $member->member_number);
+        $this->assertSame('active', $member->membership_status);
+        $this->assertSame('2026-01-10', $member->joined_at->toDateString());
+        $this->assertNull($member->left_at);
+
+        $response->assertRedirect(route('admin.members.show', $member));
+        $response->assertSessionHas('status', 'Anggota baru berhasil ditambahkan.');
+
+        $this->actingAs($admin)->post(route('logout'));
+
+        $loginResponse = $this->post(route('login.store'), [
+            'email' => 'nadia.kusuma@kaskita.test',
+            'password' => 'SecretPass123',
+        ]);
+
+        $loginResponse->assertRedirect(route('home'));
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_create_member_ignores_role_and_is_active_fields_in_request(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $response = $this->actingAs($admin)->post(route('admin.members.store'), [
+            'name' => 'Fajar Nugroho',
+            'email' => 'fajar@kaskita.test',
+            'member_number' => 'MBR-2026-002',
+            'joined_at' => now()->toDateString(),
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => 'admin',
+            'is_active' => false,
+        ]);
+
+        $user = User::where('email', 'fajar@kaskita.test')->firstOrFail();
+        $member = $user->member;
+
+        $response->assertRedirect(route('admin.members.show', $member));
+        $this->assertSame('member', $user->role);
+        $this->assertTrue($user->is_active);
+    }
+
+    public function test_create_member_rejects_duplicate_email(): void
+    {
+        $admin = User::factory()->admin()->create();
+        User::factory()->member()->create([
+            'email' => 'existing@kaskita.test',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->from(route('admin.members.create'))
+            ->post(route('admin.members.store'), [
+                'name' => 'Duplikat Email',
+                'email' => 'EXISTING@KASKITA.TEST',
+                'member_number' => 'MBR-2026-003',
+                'joined_at' => now()->toDateString(),
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ]);
+
+        $response->assertRedirect(route('admin.members.create'));
+        $response->assertSessionHasErrors('email');
+        $this->assertDatabaseCount('users', 2);
+        $this->assertDatabaseCount('members', 0);
+    }
+
+    public function test_create_member_rejects_duplicate_member_number(): void
+    {
+        $admin = User::factory()->admin()->create();
+        Member::factory()->create([
+            'member_number' => 'MBR-DUP-001',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->from(route('admin.members.create'))
+            ->post(route('admin.members.store'), [
+                'name' => 'Duplikat Nomor',
+                'email' => 'unik@kaskita.test',
+                'member_number' => 'MBR-DUP-001',
+                'joined_at' => now()->toDateString(),
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ]);
+
+        $response->assertRedirect(route('admin.members.create'));
+        $response->assertSessionHasErrors('member_number');
+        $this->assertDatabaseMissing('users', ['email' => 'unik@kaskita.test']);
+        $this->assertDatabaseCount('members', 1);
+    }
+
+    public function test_create_member_rejects_mismatched_password_confirmation(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $response = $this->actingAs($admin)
+            ->from(route('admin.members.create'))
+            ->post(route('admin.members.store'), [
+                'name' => 'Password Beda',
+                'email' => 'beda@kaskita.test',
+                'member_number' => 'MBR-2026-004',
+                'joined_at' => now()->toDateString(),
+                'password' => 'password123',
+                'password_confirmation' => 'password999',
+            ]);
+
+        $response->assertRedirect(route('admin.members.create'));
+        $response->assertSessionHasErrors('password');
+        $this->assertDatabaseMissing('users', ['email' => 'beda@kaskita.test']);
+        $this->assertDatabaseCount('members', 0);
+    }
+
+    public function test_create_member_rejects_future_joined_at_date(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $response = $this->actingAs($admin)
+            ->from(route('admin.members.create'))
+            ->post(route('admin.members.store'), [
+                'name' => 'Tanggal Masa Depan',
+                'email' => 'future@kaskita.test',
+                'member_number' => 'MBR-2026-005',
+                'joined_at' => now()->addDay()->toDateString(),
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ]);
+
+        $response->assertRedirect(route('admin.members.create'));
+        $response->assertSessionHasErrors('joined_at');
+        $this->assertDatabaseMissing('users', ['email' => 'future@kaskita.test']);
+        $this->assertDatabaseCount('members', 0);
+    }
+
+    public function test_create_member_rejects_empty_invalid_and_non_string_inputs_without_creating_partial_records(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $emptyResponse = $this->actingAs($admin)
+            ->from(route('admin.members.create'))
+            ->post(route('admin.members.store'), []);
+
+        $emptyResponse->assertRedirect(route('admin.members.create'));
+        $emptyResponse->assertSessionHasErrors([
+            'name',
+            'email',
+            'member_number',
+            'joined_at',
+            'password',
+        ]);
+
+        $invalidResponse = $this->actingAs($admin)
+            ->from(route('admin.members.create'))
+            ->post(route('admin.members.store'), [
+                'name' => ['array-name'],
+                'email' => ['array@kaskita.test'],
+                'member_number' => ['MBR-ARRAY'],
+                'joined_at' => ['2026-01-01'],
+                'password' => ['password123'],
+                'password_confirmation' => ['password123'],
+            ]);
+
+        $invalidResponse->assertRedirect(route('admin.members.create'));
+        $invalidResponse->assertSessionHasErrors([
+            'name',
+            'email',
+            'member_number',
+            'joined_at',
+            'password',
+        ]);
+
+        $tooLongResponse = $this->actingAs($admin)
+            ->from(route('admin.members.create'))
+            ->post(route('admin.members.store'), [
+                'name' => 'Anggota Panjang',
+                'email' => 'bukan-email',
+                'member_number' => str_repeat('A', 31),
+                'joined_at' => 'bukan-tanggal',
+                'password' => 'short',
+                'password_confirmation' => 'short',
+            ]);
+
+        $tooLongResponse->assertRedirect(route('admin.members.create'));
+        $tooLongResponse->assertSessionHasErrors([
+            'email',
+            'member_number',
+            'joined_at',
+            'password',
+        ]);
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('members', 0);
+    }
+
+    public function test_member_creation_failure_rolls_back_created_user(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $originalDispatcher = Member::getEventDispatcher();
+
+        $this->assertInstanceOf(Dispatcher::class, $originalDispatcher);
+
+        $creatingEvent = 'eloquent.creating: '.Member::class;
+        $originalCreatingListeners = $originalDispatcher->getRawListeners()[$creatingEvent] ?? [];
+
+        $isolatedDispatcher = clone $originalDispatcher;
+        Member::setEventDispatcher($isolatedDispatcher);
+
+        Member::creating(function (): void {
+            throw new RuntimeException('Simulated member creation failure.');
+        });
+
+        try {
+            $this->withoutExceptionHandling();
+
+            $this->actingAs($admin)->post(route('admin.members.store'), [
+                'name' => 'Rollback Test',
+                'email' => 'rollback@kaskita.test',
+                'member_number' => 'MBR-ROLLBACK-01',
+                'joined_at' => now()->toDateString(),
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ]);
+
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Simulated member creation failure.', $exception->getMessage());
+        } finally {
+            Member::setEventDispatcher($originalDispatcher);
+        }
+
+        $this->assertSame($originalDispatcher, Member::getEventDispatcher());
+        $this->assertSame(
+            $originalCreatingListeners,
+            $originalDispatcher->getRawListeners()[$creatingEvent] ?? []
+        );
+
+        $this->assertDatabaseMissing('users', ['email' => 'rollback@kaskita.test']);
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('members', 0);
     }
 }

@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreMemberRequest;
 use App\Models\Member;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class MemberController extends Controller
@@ -47,6 +51,39 @@ class MemberController extends Controller
             'search' => $search,
             'status' => $status,
         ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.members.create');
+    }
+
+    public function store(StoreMemberRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        $member = DB::transaction(function () use ($validated): Member {
+            $user = new User;
+            $user->forceFill([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => $validated['password'],
+                'role' => 'member',
+                'is_active' => true,
+            ])->save();
+
+            return Member::create([
+                'user_id' => $user->id,
+                'member_number' => $validated['member_number'],
+                'membership_status' => 'active',
+                'joined_at' => $validated['joined_at'],
+                'left_at' => null,
+            ]);
+        });
+
+        return redirect()
+            ->route('admin.members.show', $member)
+            ->with('status', 'Anggota baru berhasil ditambahkan.');
     }
 
     public function show(Member $member): View

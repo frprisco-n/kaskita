@@ -4,11 +4,20 @@
 
 @section('content')
     <div class="space-y-6">
-        <div>
-            <h1 class="text-2xl font-semibold text-slate-900">Daftar Anggota</h1>
-            <p class="mt-1 text-sm text-slate-600">
-                Pantau daftar anggota organisasi beserta status keanggotaan dan akun mereka.
-            </p>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-semibold text-slate-900">Daftar Anggota</h1>
+                <p class="mt-1 text-sm text-slate-600">
+                    Pantau daftar anggota organisasi beserta status keanggotaan dan akun mereka.
+                </p>
+            </div>
+
+            <a
+                href="{{ route('admin.members.create') }}"
+                class="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            >
+                Tambah Anggota
+            </a>
         </div>
 
         <form

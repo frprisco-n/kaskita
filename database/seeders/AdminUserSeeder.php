@@ -19,14 +19,15 @@ class AdminUserSeeder extends Seeder
             );
         }
 
-        User::updateOrCreate(
-            ['email' => 'admin@kaskita.test'],
-            [
-                'name' => 'KasKita Admin',
-                'password' => Hash::make($password),
-                'role' => 'admin',
-                'is_active' => true,
-            ]
-        );
+        $user = User::firstOrNew([
+            'email' => 'admin@kaskita.test',
+        ]);
+
+        $user->forceFill([
+            'name' => 'KasKita Admin',
+            'password' => Hash::make($password),
+            'role' => 'admin',
+            'is_active' => true,
+        ])->save();
     }
 }

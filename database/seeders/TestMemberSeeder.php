@@ -20,15 +20,16 @@ class TestMemberSeeder extends Seeder
             );
         }
 
-        $user = User::updateOrCreate(
-            ['email' => 'member@kaskita.test'],
-            [
-                'name' => 'Test Member',
-                'password' => Hash::make($password),
-                'role' => 'member',
-                'is_active' => true,
-            ]
-        );
+        $user = User::firstOrNew([
+            'email' => 'member@kaskita.test',
+        ]);
+
+        $user->forceFill([
+            'name' => 'Test Member',
+            'password' => Hash::make($password),
+            'role' => 'member',
+            'is_active' => true,
+        ])->save();
 
         Member::updateOrCreate(
             ['user_id' => $user->id],

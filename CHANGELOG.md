@@ -25,15 +25,20 @@ The project follows a simple versioning approach during development.
 - Middleware for inactive account verification and session invalidation.
 - Administrator and member dashboard placeholders.
 - Administrator and test member seeders with environment-based passwords.
+- Role and active status factory states in `UserFactory`.
+- Automated Feature tests for authentication, authorization, and database seeders.
 
 ### Changed
 - Extended the users table with role and active status.
 - Configured authentication redirects based on user roles.
 - Updated User model with password hashing and active status casting.
+- Configured PHPUnit to use a dedicated MySQL testing database (`kaskita_test`) with forced environment overrides.
+- Disabled Laravel Fortify password reset and password update features for the MVP scope.
 
 ### Fixed
 - Prevented inactive accounts from logging in.
 - Prevented inactive accounts from accessing protected routes through existing sessions.
+- Fixed mass-assignment issue in `AdminUserSeeder` and `TestMemberSeeder` so non-fillable `role` and `is_active` fields are explicitly persisted.
 
 ---
 

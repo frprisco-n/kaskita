@@ -4,7 +4,7 @@ This document tracks the development progress of KasKita.
 
 ## Current Status
 
-**Phase:** Authentication & Authorization
+**Phase:** Authentication & Authorization (Foundation Hardening Complete — Next: Member Management)
 
 **Overall Status:** In Progress
 
@@ -58,6 +58,9 @@ This document tracks the development progress of KasKita.
 - [ ] Resubmit rejected payment proof
 
 ### 7. Testing & Finalization
+- [x] Configure dedicated MySQL testing database (`kaskita_test`)
+- [x] Test authentication
+- [x] Test authorization (route-level RBAC and inactive session handling)
+- [x] Test database seeders
 - [ ] Test core application workflows
 - [ ] Test payment verification rules
-- [x] Test authorization

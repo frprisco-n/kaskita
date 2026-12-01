@@ -776,4 +776,519 @@ class BillManagementTest extends TestCase
         $this->assertDatabaseCount('bills', 0);
         $this->assertDatabaseCount('bill_members', 0);
     }
+
+    public function test_guest_cannot_access_edit_bill_page_or_update_bill(): void
+    {
+        $member = Member::factory()->create(['membership_status' => 'active']);
+        $bill = Bill::factory()->create(['title' => 'Draft Asli']);
+        BillMember::factory()->for($bill)->for($member)->create();
+
+        $this->get(route('admin.bills.edit', $bill))
+            ->assertRedirect(route('login'));
+
+        $this->put(route('admin.bills.update', $bill), [
+            'title' => 'Diubah Guest',
+            'amount' => 99000,
+            'due_date' => now()->addDays(5)->toDateString(),
+            'member_ids' => [$member->id],
+        ])->assertRedirect(route('login'));
+
+        $this->assertSame('Draft Asli', $bill->fresh()->title);
+    }
+
+    public function test_member_cannot_access_edit_bill_page_or_update_bill(): void
+    {
+        $memberUser = User::factory()->member()->create();
+        $member = Member::factory()->for($memberUser)->create(['membership_status' => 'active']);
+        $bill = Bill::factory()->create(['title' => 'Draft Milik Admin']);
+        BillMember::factory()->for($bill)->for($member)->create();
+
+        $this->actingAs($memberUser)
+            ->get(route('admin.bills.edit', $bill))
+            ->assertForbidden();
+
+        $this->actingAs($memberUser)
+            ->put(route('admin.bills.update', $bill), [
+                'title' => 'Diubah Member',
+                'amount' => 99000,
+                'due_date' => now()->addDays(5)->toDateString(),
+                'member_ids' => [$member->id],
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('Draft Milik Admin', $bill->fresh()->title);
+    }
+
+    public function test_inactive_admin_cannot_access_edit_bill_page_or_update_bill(): void
+    {
+        $inactiveAdmin = User::factory()->admin()->inactive()->create();
+        $member = Member::factory()->create(['membership_status' => 'active']);
+        $bill = Bill::factory()->create(['title' => 'Draft Admin Nonaktif']);
+        BillMember::factory()->for($bill)->for($member)->create();
+
+        $editResponse = $this->actingAs($inactiveAdmin)
+            ->get(route('admin.bills.edit', $bill));
+
+        $editResponse->assertRedirect(route('login'));
+        $editResponse->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $updateResponse = $this->actingAs($inactiveAdmin)
+            ->put(route('admin.bills.update', $bill), [
+                'title' => 'Diubah Admin Nonaktif',
+                'amount' => 99000,
+                'due_date' => now()->addDays(5)->toDateString(),
+                'member_ids' => [$member->id],
+            ]);
+
+        $updateResponse->assertRedirect(route('login'));
+        $updateResponse->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->assertSame('Draft Admin Nonaktif', $bill->fresh()->title);
+    }
+
+    public function test_nonexistent_bill_edit_and_update_return_not_found(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $member = Member::factory()->create(['membership_status' => 'active']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.bills.edit', ['bill' => 999999]))
+            ->assertNotFound();
+
+        $this->actingAs($admin)
+            ->put(route('admin.bills.update', ['bill' => 999999]), [
+                'title' => 'Tidak Ada',
+                'amount' => 50000,
+                'due_date' => now()->toDateString(),
+                'member_ids' => [$member->id],
+            ])
+            ->assertNotFound();
+    }
+
+    public function test_published_and_cancelled_bills_cannot_be_edited_or_updated(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $member = Member::factory()->create(['membership_status' => 'active']);
+
+        $publishedBill = Bill::factory()->for($admin, 'creator')->published()->create([
+            'title' => 'Tagihan Sudah Terbit',
+            'amount' => 50000,
+        ]);
+        BillMember::factory()->for($publishedBill)->for($member)->create();
+
+        $cancelledBill = Bill::factory()->for($admin, 'creator')->cancelled()->create([
+            'title' => 'Tagihan Sudah Batal',
+            'amount' => 60000,
+        ]);
+        BillMember::factory()->for($cancelledBill)->for($member)->cancelled()->create();
+
+        $this->actingAs($admin)
+            ->get(route('admin.bills.edit', $publishedBill))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->put(route('admin.bills.update', $publishedBill), [
+                'title' => 'Coba Edit Published',
+                'amount' => 99999,
+                'due_date' => now()->addDays(5)->toDateString(),
+                'member_ids' => [$member->id],
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->get(route('admin.bills.edit', $cancelledBill))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->put(route('admin.bills.update', $cancelledBill), [
+                'title' => 'Coba Edit Cancelled',
+                'amount' => 99999,
+                'due_date' => now()->addDays(5)->toDateString(),
+                'member_ids' => [$member->id],
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('Tagihan Sudah Terbit', $publishedBill->fresh()->title);
+        $this->assertSame('50000.00', $publishedBill->fresh()->amount);
+        $this->assertSame('Tagihan Sudah Batal', $cancelledBill->fresh()->title);
+        $this->assertSame('60000.00', $cancelledBill->fresh()->amount);
+
+        $this->actingAs($admin)
+            ->get(route('admin.bills.show', $publishedBill))
+            ->assertOk()
+            ->assertDontSee('Edit Draft');
+
+        $this->actingAs($admin)
+            ->get(route('admin.bills.show', $cancelledBill))
+            ->assertOk()
+            ->assertDontSee('Edit Draft');
+
+        $this->actingAs($admin)
+            ->get(route('admin.bills.index'))
+            ->assertOk()
+            ->assertDontSee(route('admin.bills.edit', $publishedBill))
+            ->assertDontSee(route('admin.bills.edit', $cancelledBill));
+    }
+
+    public function test_admin_can_view_edit_draft_bill_page_with_prefilled_data_and_inactive_recipient_notice(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $activeUser = User::factory()->member()->create([
+            'name' => 'Siti Aktif',
+            'email' => 'siti-rahasia@kaskita.test',
+            'password' => 'secret-edit-bill-pass',
+            'remember_token' => 'SECRET_BILL_EDIT_TOKEN',
+        ]);
+        $activeMember = Member::factory()->for($activeUser)->create([
+            'member_number' => 'MBR-ED-001',
+            'membership_status' => 'active',
+        ]);
+
+        $inactiveUser = User::factory()->member()->inactive()->create([
+            'name' => 'Rudi Keluar',
+        ]);
+        $inactiveMember = Member::factory()->for($inactiveUser)->inactive('2026-04-01')->create([
+            'member_number' => 'MBR-ED-002',
+        ]);
+
+        $bill = Bill::factory()->for($admin, 'creator')->create([
+            'title' => 'Draft Iuran Agustus',
+            'description' => 'Keterangan awal draft.',
+            'amount' => 45000,
+            'due_date' => now()->addDays(7)->toDateString(),
+        ]);
+
+        BillMember::factory()->for($bill)->for($activeMember)->create();
+        BillMember::factory()->for($bill)->for($inactiveMember)->create();
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.bills.edit', $bill));
+
+        $response->assertOk();
+        $response->assertViewIs('admin.bills.edit');
+        $response->assertSee('Edit Draft Tagihan');
+        $response->assertSee('Draft Iuran Agustus');
+        $response->assertSee('Keterangan awal draft.');
+        $response->assertSee('45000.00');
+        $response->assertSee('Siti Aktif');
+        $response->assertSee('MBR-ED-001');
+        $response->assertSee('Beberapa penerima sebelumnya kini berstatus tidak aktif');
+        $response->assertSee('MBR-ED-002');
+        $response->assertSee('Rudi Keluar');
+
+        $response->assertDontSee('siti-rahasia@kaskita.test');
+        $response->assertDontSee('secret-edit-bill-pass');
+        $response->assertDontSee($activeUser->password);
+        $response->assertDontSee('SECRET_BILL_EDIT_TOKEN');
+
+        $this->actingAs($admin)
+            ->get(route('admin.bills.show', $bill))
+            ->assertOk()
+            ->assertSee('Edit Draft')
+            ->assertSee(route('admin.bills.edit', $bill));
+
+        $this->actingAs($admin)
+            ->get(route('admin.bills.index'))
+            ->assertOk()
+            ->assertSee(route('admin.bills.edit', $bill));
+    }
+
+    public function test_admin_can_update_draft_bill_and_sync_recipients_preserving_retained_ids(): void
+    {
+        $creator = User::factory()->admin()->create();
+        $editorAdmin = User::factory()->admin()->create();
+
+        $retainedMember = Member::factory()->create(['membership_status' => 'active']);
+        $removedMember = Member::factory()->create(['membership_status' => 'active']);
+        $addedMember = Member::factory()->create(['membership_status' => 'active']);
+
+        $bill = Bill::factory()->for($creator, 'creator')->create([
+            'title' => 'Draft Lama',
+            'description' => 'Deskripsi lama',
+            'amount' => 30000,
+            'due_date' => now()->addDays(3)->toDateString(),
+        ]);
+
+        $retainedRow = BillMember::factory()->for($bill)->for($retainedMember)->create();
+        BillMember::factory()->for($bill)->for($removedMember)->create();
+
+        $newDueDate = now()->addDays(15)->toDateString();
+
+        $response = $this->actingAs($editorAdmin)->put(route('admin.bills.update', $bill), [
+            'title' => '  Draft Diperbarui  ',
+            'description' => '  Deskripsi baru yang diperbarui.  ',
+            'amount' => ' 65000.25 ',
+            'due_date' => $newDueDate,
+            'member_ids' => [$retainedMember->id, $addedMember->id],
+        ]);
+
+        $response->assertRedirect(route('admin.bills.show', $bill));
+        $response->assertSessionHas('status', 'Draft tagihan berhasil diperbarui.');
+
+        $bill->refresh();
+
+        $this->assertSame($creator->id, $bill->created_by);
+        $this->assertSame('Draft Diperbarui', $bill->title);
+        $this->assertSame('Deskripsi baru yang diperbarui.', $bill->description);
+        $this->assertSame('65000.25', $bill->amount);
+        $this->assertSame($newDueDate, $bill->due_date->toDateString());
+        $this->assertSame('draft', $bill->status);
+        $this->assertNull($bill->published_at);
+        $this->assertNull($bill->cancelled_at);
+
+        $this->assertDatabaseCount('bill_members', 2);
+        $this->assertDatabaseHas('bill_members', [
+            'id' => $retainedRow->id,
+            'bill_id' => $bill->id,
+            'member_id' => $retainedMember->id,
+            'status' => 'unpaid',
+        ]);
+        $this->assertDatabaseHas('bill_members', [
+            'bill_id' => $bill->id,
+            'member_id' => $addedMember->id,
+            'status' => 'unpaid',
+        ]);
+        $this->assertDatabaseMissing('bill_members', [
+            'bill_id' => $bill->id,
+            'member_id' => $removedMember->id,
+        ]);
+    }
+
+    public function test_updating_draft_bill_removes_previous_inactive_recipients_and_rejects_resubmitting_them(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $activeMember = Member::factory()->create(['membership_status' => 'active']);
+        $inactiveUser = User::factory()->member()->inactive()->create();
+        $inactiveMember = Member::factory()->for($inactiveUser)->inactive('2026-04-01')->create();
+
+        $bill = Bill::factory()->for($admin, 'creator')->create([
+            'title' => 'Draft Dengan Nonaktif',
+            'due_date' => now()->addDays(5)->toDateString(),
+        ]);
+
+        BillMember::factory()->for($bill)->for($activeMember)->create();
+        BillMember::factory()->for($bill)->for($inactiveMember)->create();
+
+        $this->actingAs($admin)
+            ->from(route('admin.bills.edit', $bill))
+            ->put(route('admin.bills.update', $bill), [
+                'title' => 'Draft Coba Pertahankan Nonaktif',
+                'amount' => 50000,
+                'due_date' => now()->addDays(5)->toDateString(),
+                'member_ids' => [$activeMember->id, $inactiveMember->id],
+            ])
+            ->assertRedirect(route('admin.bills.edit', $bill))
+            ->assertSessionHasErrors('member_ids.1');
+
+        $this->assertDatabaseCount('bill_members', 2);
+
+        $this->actingAs($admin)
+            ->put(route('admin.bills.update', $bill), [
+                'title' => 'Draft Bersih Dari Nonaktif',
+                'amount' => 50000,
+                'due_date' => now()->addDays(5)->toDateString(),
+                'member_ids' => [$activeMember->id],
+            ])
+            ->assertRedirect(route('admin.bills.show', $bill))
+            ->assertSessionHas('status', 'Draft tagihan berhasil diperbarui.');
+
+        $this->assertDatabaseCount('bill_members', 1);
+        $this->assertDatabaseHas('bill_members', [
+            'bill_id' => $bill->id,
+            'member_id' => $activeMember->id,
+            'status' => 'unpaid',
+        ]);
+        $this->assertDatabaseMissing('bill_members', [
+            'bill_id' => $bill->id,
+            'member_id' => $inactiveMember->id,
+        ]);
+    }
+
+    public function test_update_draft_bill_ignores_protected_fields_and_delete_route_is_not_allowed(): void
+    {
+        $creator = User::factory()->admin()->create();
+        $otherAdmin = User::factory()->admin()->create();
+        $member = Member::factory()->create(['membership_status' => 'active']);
+
+        $bill = Bill::factory()->for($creator, 'creator')->create([
+            'title' => 'Draft Proteksi',
+            'amount' => 40000,
+            'due_date' => now()->addDays(4)->toDateString(),
+        ]);
+        BillMember::factory()->for($bill)->for($member)->create();
+
+        $this->actingAs($creator)->put(route('admin.bills.update', $bill), [
+            'title' => 'Draft Proteksi Diubah',
+            'amount' => 55000,
+            'due_date' => now()->addDays(6)->toDateString(),
+            'member_ids' => [$member->id],
+            'created_by' => $otherAdmin->id,
+            'status' => 'published',
+            'published_at' => now()->toDateTimeString(),
+            'cancelled_at' => now()->toDateTimeString(),
+        ])->assertRedirect(route('admin.bills.show', $bill));
+
+        $bill->refresh();
+        $this->assertSame('Draft Proteksi Diubah', $bill->title);
+        $this->assertSame($creator->id, $bill->created_by);
+        $this->assertSame('draft', $bill->status);
+        $this->assertNull($bill->published_at);
+        $this->assertNull($bill->cancelled_at);
+
+        $this->actingAs($creator)
+            ->delete(route('admin.bills.show', $bill))
+            ->assertStatus(405);
+
+        $this->assertDatabaseHas('bills', ['id' => $bill->id]);
+    }
+
+    public function test_update_draft_bill_validates_fields_and_recipients_without_partial_changes(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $member = Member::factory()->create(['membership_status' => 'active']);
+
+        $bill = Bill::factory()->for($admin, 'creator')->create([
+            'title' => 'Draft Tetap Utuh',
+            'amount' => 50000,
+            'due_date' => now()->addDays(5)->toDateString(),
+        ]);
+        BillMember::factory()->for($bill)->for($member)->create();
+
+        $this->actingAs($admin)
+            ->from(route('admin.bills.edit', $bill))
+            ->put(route('admin.bills.update', $bill), [])
+            ->assertRedirect(route('admin.bills.edit', $bill))
+            ->assertSessionHasErrors(['title', 'amount', 'due_date', 'member_ids']);
+
+        $this->actingAs($admin)
+            ->from(route('admin.bills.edit', $bill))
+            ->put(route('admin.bills.update', $bill), [
+                'title' => str_repeat('X', 101),
+                'description' => ['array-desc'],
+                'amount' => 0,
+                'due_date' => now()->subDay()->toDateString(),
+                'member_ids' => [$member->id, (string) $member->id],
+            ])
+            ->assertRedirect(route('admin.bills.edit', $bill))
+            ->assertSessionHasErrors(['title', 'description', 'amount', 'due_date', 'member_ids.0', 'member_ids.1']);
+
+        $this->actingAs($admin)
+            ->from(route('admin.bills.edit', $bill))
+            ->put(route('admin.bills.update', $bill), [
+                'title' => 'Nominal Invalid',
+                'amount' => '10000.999',
+                'due_date' => now()->toDateString(),
+                'member_ids' => [999999, 'abc', [$member->id]],
+            ])
+            ->assertRedirect(route('admin.bills.edit', $bill))
+            ->assertSessionHasErrors(['amount', 'member_ids.0', 'member_ids.1', 'member_ids.2']);
+
+        $bill->refresh();
+        $this->assertSame('Draft Tetap Utuh', $bill->title);
+        $this->assertSame('50000.00', $bill->amount);
+        $this->assertDatabaseCount('bill_members', 1);
+    }
+
+    public function test_update_draft_bill_rolls_back_when_recipient_synchronization_fails(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $existingMember = Member::factory()->create(['membership_status' => 'active']);
+        $newMember = Member::factory()->create(['membership_status' => 'active']);
+
+        $bill = Bill::factory()->for($admin, 'creator')->create([
+            'title' => 'Judul Sebelum Gagal',
+            'amount' => 40000,
+            'due_date' => now()->addDays(5)->toDateString(),
+        ]);
+        $existingRow = BillMember::factory()->for($bill)->for($existingMember)->create();
+
+        $originalDispatcher = BillMember::getEventDispatcher();
+        $this->assertInstanceOf(Dispatcher::class, $originalDispatcher);
+
+        $creatingEvent = 'eloquent.creating: '.BillMember::class;
+        $originalCreatingListeners = $originalDispatcher->getRawListeners()[$creatingEvent] ?? [];
+
+        $isolatedDispatcher = clone $originalDispatcher;
+        BillMember::setEventDispatcher($isolatedDispatcher);
+
+        BillMember::creating(function (): void {
+            throw new RuntimeException('Simulated recipient sync failure.');
+        });
+
+        try {
+            $this->withoutExceptionHandling();
+
+            $this->actingAs($admin)->put(route('admin.bills.update', $bill), [
+                'title' => 'Judul Setelah Gagal',
+                'amount' => 90000,
+                'due_date' => now()->addDays(10)->toDateString(),
+                'member_ids' => [$newMember->id],
+            ]);
+
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Simulated recipient sync failure.', $exception->getMessage());
+        } finally {
+            BillMember::setEventDispatcher($originalDispatcher);
+        }
+
+        $this->assertSame($originalDispatcher, BillMember::getEventDispatcher());
+        $this->assertSame(
+            $originalCreatingListeners,
+            $originalDispatcher->getRawListeners()[$creatingEvent] ?? []
+        );
+
+        $bill->refresh();
+        $this->assertSame('Judul Sebelum Gagal', $bill->title);
+        $this->assertSame('40000.00', $bill->amount);
+        $this->assertDatabaseCount('bill_members', 1);
+        $this->assertDatabaseHas('bill_members', [
+            'id' => $existingRow->id,
+            'bill_id' => $bill->id,
+            'member_id' => $existingMember->id,
+            'status' => 'unpaid',
+        ]);
+    }
+
+    public function test_update_draft_bill_aborts_and_rolls_back_when_unexpected_non_unpaid_recipient_exists(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $memberOne = Member::factory()->create(['membership_status' => 'active']);
+        $memberTwo = Member::factory()->create(['membership_status' => 'active']);
+
+        $bill = Bill::factory()->for($admin, 'creator')->create([
+            'title' => 'Draft Anomali Status',
+            'amount' => 50000,
+            'due_date' => now()->addDays(5)->toDateString(),
+        ]);
+
+        $paidAnomaly = BillMember::factory()->for($bill)->for($memberOne)->paid()->create();
+
+        $this->actingAs($admin)
+            ->put(route('admin.bills.update', $bill), [
+                'title' => 'Seharusnya Dibatalkan',
+                'amount' => 80000,
+                'due_date' => now()->addDays(10)->toDateString(),
+                'member_ids' => [$memberTwo->id],
+            ])
+            ->assertStatus(409);
+
+        $bill->refresh();
+        $this->assertSame('Draft Anomali Status', $bill->title);
+        $this->assertSame('50000.00', $bill->amount);
+        $this->assertDatabaseCount('bill_members', 1);
+        $this->assertDatabaseHas('bill_members', [
+            'id' => $paidAnomaly->id,
+            'bill_id' => $bill->id,
+            'member_id' => $memberOne->id,
+            'status' => 'paid',
+        ]);
+        $this->assertDatabaseMissing('bill_members', [
+            'bill_id' => $bill->id,
+            'member_id' => $memberTwo->id,
+        ]);
+    }
 }

@@ -134,12 +134,23 @@
                                         {{ $bill->paid_bill_members_count }} / {{ $bill->bill_members_count }} lunas
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3 text-right">
-                                        <a
-                                            href="{{ route('admin.bills.show', $bill) }}"
-                                            class="font-medium text-slate-900 underline underline-offset-4 hover:text-slate-700"
-                                        >
-                                            Detail
-                                        </a>
+                                        <div class="inline-flex items-center gap-3">
+                                            <a
+                                                href="{{ route('admin.bills.show', $bill) }}"
+                                                class="font-medium text-slate-900 underline underline-offset-4 hover:text-slate-700"
+                                            >
+                                                Detail
+                                            </a>
+
+                                            @if ($bill->status === 'draft')
+                                                <a
+                                                    href="{{ route('admin.bills.edit', $bill) }}"
+                                                    class="font-medium text-slate-700 underline underline-offset-4 hover:text-slate-900"
+                                                >
+                                                    Edit
+                                                </a>
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach

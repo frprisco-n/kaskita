@@ -70,6 +70,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::get('/bills/{bill}', [BillController::class, 'show'])
                 ->name('bills.show');
+
+            Route::get('/bills/{bill}/edit', [BillController::class, 'edit'])
+                ->name('bills.edit');
+
+            Route::put('/bills/{bill}', [BillController::class, 'update'])
+                ->name('bills.update');
         });
 
     // Member routes.

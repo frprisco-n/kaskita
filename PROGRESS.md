@@ -4,7 +4,7 @@ This document tracks the development progress of KasKita.
 
 ## Current Status
 
-**Phase:** Administrator Features (Member Management Complete — Next: Bill Management)
+**Phase:** Administrator Features (Member Management & Bill Management Complete — Next: Planning / TBD)
 
 **Overall Status:** In Progress
 
@@ -45,7 +45,11 @@ This document tracks the development progress of KasKita.
 ### 5. Administrator Features
 - [ ] Administrator dashboard
 - [x] Member management
-- [ ] Bill management
+- [x] Bill management
+  - [x] Stage 1 — Bill foundation, read-only list & detail views, search/filter/pagination, and admin navigation
+  - [x] Stage 2 — Create draft bill with active recipient snapshot and transactional persistence
+  - [x] Stage 3 — Edit draft bill with diff-based recipient sync and immutable published-bill guard
+  - [x] Stage 4 — Publish draft bill with server-side timestamp, row locking, and readiness guards
 - [ ] Payment verification
 - [ ] Payment history
 - [ ] Financial summary
@@ -63,5 +67,6 @@ This document tracks the development progress of KasKita.
 - [x] Test authorization (route-level RBAC and inactive session handling)
 - [x] Test database seeders
 - [x] Test member management (list, detail, create, edit, activate/deactivate, authorization, and transaction rollback)
+- [x] Test bill management (list, detail, create draft, edit draft, publish, authorization, readiness guards, and transaction rollback)
 - [ ] Test core application workflows
 - [ ] Test payment verification rules

@@ -35,6 +35,11 @@ The project follows a simple versioning approach during development.
 - Admin edit member workflow with ignore-self unique validation, join date validation bounds, and optional password updates.
 - Admin member deactivation and activation actions with database transactions, `remember_token` clearing, redundant-action guards, non-member protection, and historical data preservation.
 - Automated Feature tests for Admin Member Management covering authorization, read, create, edit, activate/deactivate, and transaction rollback.
+- `Bill` and `BillMember` Eloquent models with relationships and factories.
+- Admin bill list and detail views with title search, status filter, pagination, and obligation summaries.
+- Admin create draft bill workflow with amount, due date, and active-member recipient validation, persisting the initial recipient snapshot within a database transaction.
+- Admin edit draft bill workflow with diff-based recipient synchronization, retained-recipient preservation, inactive-recipient cleanup, and edit restrictions on published and cancelled bills.
+- Admin publish bill workflow transitioning draft bills to published with server-side publication timestamps, transaction row locking, immutable post-publish state, unchanged recipient snapshots, and readiness guards (at least one recipient, all recipients active, due date not past, and all obligations unpaid).
 
 ### Changed
 - Extended the users table with role and active status.
@@ -43,6 +48,7 @@ The project follows a simple versioning approach during development.
 - Configured PHPUnit to use a dedicated MySQL testing database (`kaskita_test`) with forced environment overrides.
 - Disabled Laravel Fortify password reset and password update features for the MVP scope.
 - Updated the administrator dashboard view to extend the shared Admin layout and link to Member Management.
+- Updated the shared Admin navigation and administrator dashboard to include Bill Management links.
 
 ### Fixed
 - Prevented inactive accounts from logging in.

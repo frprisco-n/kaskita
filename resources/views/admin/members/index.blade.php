@@ -137,12 +137,20 @@
                                         {{ $member->joined_at->format('d M Y') }}
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3 text-right">
-                                        <a
-                                            href="{{ route('admin.members.show', $member) }}"
-                                            class="font-medium text-slate-900 underline underline-offset-4 hover:text-slate-700"
-                                        >
-                                            Detail
-                                        </a>
+                                        <div class="inline-flex items-center gap-3">
+                                            <a
+                                                href="{{ route('admin.members.show', $member) }}"
+                                                class="font-medium text-slate-900 underline underline-offset-4 hover:text-slate-700"
+                                            >
+                                                Detail
+                                            </a>
+                                            <a
+                                                href="{{ route('admin.members.edit', $member) }}"
+                                                class="font-medium text-slate-700 underline underline-offset-4 hover:text-slate-900"
+                                            >
+                                                Edit
+                                            </a>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach

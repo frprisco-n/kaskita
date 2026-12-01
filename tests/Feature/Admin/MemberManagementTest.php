@@ -670,4 +670,537 @@ class MemberManagementTest extends TestCase
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseCount('members', 0);
     }
+
+    public function test_guest_cannot_access_edit_member_page_or_update_member(): void
+    {
+        $member = Member::factory()->create();
+
+        $this->get(route('admin.members.edit', $member))
+            ->assertRedirect(route('login'));
+
+        $this->put(route('admin.members.update', $member), [
+            'name' => 'Diubah Guest',
+            'email' => 'guest-edit@kaskita.test',
+            'member_number' => 'MBR-GUEST-01',
+            'joined_at' => now()->toDateString(),
+        ])->assertRedirect(route('login'));
+
+        $this->assertDatabaseMissing('users', ['email' => 'guest-edit@kaskita.test']);
+    }
+
+    public function test_member_cannot_access_edit_member_page_or_update_member(): void
+    {
+        $memberUser = User::factory()->member()->create();
+        $member = Member::factory()->create();
+
+        $this->actingAs($memberUser)
+            ->get(route('admin.members.edit', $member))
+            ->assertForbidden();
+
+        $this->actingAs($memberUser)
+            ->put(route('admin.members.update', $member), [
+                'name' => 'Diubah Member',
+                'email' => 'member-edit@kaskita.test',
+                'member_number' => 'MBR-MEMBER-01',
+                'joined_at' => now()->toDateString(),
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('users', ['email' => 'member-edit@kaskita.test']);
+    }
+
+    public function test_inactive_admin_cannot_access_edit_member_page_or_update_member(): void
+    {
+        $inactiveAdmin = User::factory()->admin()->inactive()->create();
+        $member = Member::factory()->create();
+
+        $editResponse = $this->actingAs($inactiveAdmin)
+            ->get(route('admin.members.edit', $member));
+
+        $editResponse->assertRedirect(route('login'));
+        $editResponse->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $updateResponse = $this->actingAs($inactiveAdmin)
+            ->put(route('admin.members.update', $member), [
+                'name' => 'Diubah Admin Nonaktif',
+                'email' => 'inactive-admin-edit@kaskita.test',
+                'member_number' => 'MBR-INACTIVE-01',
+                'joined_at' => now()->toDateString(),
+            ]);
+
+        $updateResponse->assertRedirect(route('login'));
+        $updateResponse->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->assertDatabaseMissing('users', ['email' => 'inactive-admin-edit@kaskita.test']);
+    }
+
+    public function test_admin_can_view_edit_member_page_without_exposing_sensitive_fields(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $memberUser = User::factory()->member()->create([
+            'name' => 'Citra Kirana',
+            'email' => 'citra@kaskita.test',
+            'password' => 'existing-secret-pass',
+            'remember_token' => 'SENSITIVE_EDIT_TOKEN_999',
+        ]);
+        $member = Member::factory()->for($memberUser)->create([
+            'member_number' => 'MBR-EDIT-001',
+            'joined_at' => '2026-01-20',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.members.edit', $member));
+
+        $response->assertOk();
+        $response->assertViewIs('admin.members.edit');
+        $response->assertSee('Edit Anggota');
+        $response->assertSee('Citra Kirana');
+        $response->assertSee('citra@kaskita.test');
+        $response->assertSee('MBR-EDIT-001');
+        $response->assertSee('2026-01-20');
+
+        $response->assertDontSee('existing-secret-pass');
+        $response->assertDontSee($memberUser->password);
+        $response->assertDontSee('SENSITIVE_EDIT_TOKEN_999');
+    }
+
+    public function test_nonexistent_member_edit_and_update_return_not_found(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get(route('admin.members.edit', ['member' => 999999]))
+            ->assertNotFound();
+
+        $this->actingAs($admin)
+            ->put(route('admin.members.update', ['member' => 999999]), [
+                'name' => 'Tidak Ada',
+                'email' => 'missing@kaskita.test',
+                'member_number' => 'MBR-MISSING-01',
+                'joined_at' => now()->toDateString(),
+            ])
+            ->assertNotFound();
+    }
+
+    public function test_admin_can_update_member_without_changing_password(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $memberUser = User::factory()->member()->create([
+            'name' => 'Nama Lama',
+            'email' => 'lama@kaskita.test',
+            'password' => 'OriginalPass123',
+        ]);
+        $originalPasswordHash = $memberUser->password;
+
+        $member = Member::factory()->for($memberUser)->create([
+            'member_number' => 'MBR-OLD-001',
+            'joined_at' => '2025-11-01',
+        ]);
+
+        $response = $this->actingAs($admin)->put(route('admin.members.update', $member), [
+            'name' => '  Nama Baru  ',
+            'email' => '  Baru.Updated@KasKita.Test  ',
+            'member_number' => '  MBR-NEW-001  ',
+            'joined_at' => '2026-02-10',
+            'password' => '',
+            'password_confirmation' => '',
+        ]);
+
+        $response->assertRedirect(route('admin.members.show', $member));
+        $response->assertSessionHas('status', 'Data anggota berhasil diperbarui.');
+
+        $member->refresh();
+        $memberUser->refresh();
+
+        $this->assertSame('Nama Baru', $memberUser->name);
+        $this->assertSame('baru.updated@kaskita.test', $memberUser->email);
+        $this->assertSame($originalPasswordHash, $memberUser->password);
+        $this->assertTrue(Hash::check('OriginalPass123', $memberUser->password));
+        $this->assertSame('MBR-NEW-001', $member->member_number);
+        $this->assertSame('2026-02-10', $member->joined_at->toDateString());
+    }
+
+    public function test_admin_can_update_member_keeping_same_email_and_member_number(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $memberUser = User::factory()->member()->create([
+            'name' => 'Rina Susanti',
+            'email' => 'rina@kaskita.test',
+        ]);
+        $member = Member::factory()->for($memberUser)->create([
+            'member_number' => 'MBR-SAME-001',
+            'joined_at' => '2026-01-05',
+        ]);
+
+        $response = $this->actingAs($admin)->put(route('admin.members.update', $member), [
+            'name' => 'Rina Susanti Updated',
+            'email' => 'RINA@KASKITA.TEST',
+            'member_number' => 'MBR-SAME-001',
+            'joined_at' => '2026-01-06',
+        ]);
+
+        $response->assertRedirect(route('admin.members.show', $member));
+        $response->assertSessionHas('status', 'Data anggota berhasil diperbarui.');
+
+        $memberUser->refresh();
+        $member->refresh();
+
+        $this->assertSame('Rina Susanti Updated', $memberUser->name);
+        $this->assertSame('rina@kaskita.test', $memberUser->email);
+        $this->assertSame('MBR-SAME-001', $member->member_number);
+        $this->assertSame('2026-01-06', $member->joined_at->toDateString());
+    }
+
+    public function test_admin_can_update_member_password_optionally_and_member_can_log_in_with_new_password(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $memberUser = User::factory()->member()->create([
+            'name' => 'Bagas Saputra',
+            'email' => 'bagas@kaskita.test',
+            'password' => 'OldPassword123',
+        ]);
+        $member = Member::factory()->for($memberUser)->create([
+            'member_number' => 'MBR-PWD-001',
+            'joined_at' => '2026-01-12',
+        ]);
+
+        $response = $this->actingAs($admin)->put(route('admin.members.update', $member), [
+            'name' => 'Bagas Saputra',
+            'email' => 'bagas@kaskita.test',
+            'member_number' => 'MBR-PWD-001',
+            'joined_at' => '2026-01-12',
+            'password' => 'NewPassword456',
+            'password_confirmation' => 'NewPassword456',
+        ]);
+
+        $response->assertRedirect(route('admin.members.show', $member));
+        $response->assertSessionHas('status', 'Data anggota berhasil diperbarui.');
+
+        $memberUser->refresh();
+        $this->assertNotSame('NewPassword456', $memberUser->password);
+        $this->assertTrue(Hash::check('NewPassword456', $memberUser->password));
+        $this->assertFalse(Hash::check('OldPassword123', $memberUser->password));
+
+        $this->actingAs($admin)->post(route('logout'));
+
+        $this->from(route('login'))
+            ->post(route('login.store'), [
+                'email' => 'bagas@kaskita.test',
+                'password' => 'OldPassword123',
+            ])
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->post(route('login.store'), [
+            'email' => 'bagas@kaskita.test',
+            'password' => 'NewPassword456',
+        ])->assertRedirect(route('home'));
+        $this->assertAuthenticatedAs($memberUser);
+    }
+
+    public function test_update_member_rejects_duplicate_email_and_member_number_of_other_records(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $otherUser = User::factory()->member()->create([
+            'email' => 'other@kaskita.test',
+        ]);
+        Member::factory()->for($otherUser)->create([
+            'member_number' => 'MBR-OTHER-001',
+        ]);
+
+        $targetUser = User::factory()->member()->create([
+            'name' => 'Target Member',
+            'email' => 'target@kaskita.test',
+        ]);
+        $targetMember = Member::factory()->for($targetUser)->create([
+            'member_number' => 'MBR-TARGET-001',
+            'joined_at' => '2026-01-15',
+        ]);
+
+        $duplicateEmailResponse = $this->actingAs($admin)
+            ->from(route('admin.members.edit', $targetMember))
+            ->put(route('admin.members.update', $targetMember), [
+                'name' => 'Target Changed',
+                'email' => 'OTHER@KASKITA.TEST',
+                'member_number' => 'MBR-TARGET-001',
+                'joined_at' => '2026-01-15',
+            ]);
+
+        $duplicateEmailResponse->assertRedirect(route('admin.members.edit', $targetMember));
+        $duplicateEmailResponse->assertSessionHasErrors('email');
+
+        $duplicateNumberResponse = $this->actingAs($admin)
+            ->from(route('admin.members.edit', $targetMember))
+            ->put(route('admin.members.update', $targetMember), [
+                'name' => 'Target Changed',
+                'email' => 'target@kaskita.test',
+                'member_number' => 'MBR-OTHER-001',
+                'joined_at' => '2026-01-15',
+            ]);
+
+        $duplicateNumberResponse->assertRedirect(route('admin.members.edit', $targetMember));
+        $duplicateNumberResponse->assertSessionHasErrors('member_number');
+
+        $targetUser->refresh();
+        $targetMember->refresh();
+        $this->assertSame('Target Member', $targetUser->name);
+        $this->assertSame('target@kaskita.test', $targetUser->email);
+        $this->assertSame('MBR-TARGET-001', $targetMember->member_number);
+    }
+
+    public function test_update_member_rejects_invalid_optional_password_and_blank_password_with_confirmation(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $memberUser = User::factory()->member()->create([
+            'password' => 'KeepThisPass123',
+        ]);
+        $originalHash = $memberUser->password;
+        $member = Member::factory()->for($memberUser)->create([
+            'member_number' => 'MBR-PWVAL-001',
+            'joined_at' => '2026-01-15',
+        ]);
+
+        $blankWithConfirmation = $this->actingAs($admin)
+            ->from(route('admin.members.edit', $member))
+            ->put(route('admin.members.update', $member), [
+                'name' => $memberUser->name,
+                'email' => $memberUser->email,
+                'member_number' => 'MBR-PWVAL-001',
+                'joined_at' => '2026-01-15',
+                'password' => '',
+                'password_confirmation' => 'SomeConfirm123',
+            ]);
+
+        $blankWithConfirmation->assertRedirect(route('admin.members.edit', $member));
+        $blankWithConfirmation->assertSessionHasErrors('password');
+
+        $mismatchResponse = $this->actingAs($admin)
+            ->from(route('admin.members.edit', $member))
+            ->put(route('admin.members.update', $member), [
+                'name' => $memberUser->name,
+                'email' => $memberUser->email,
+                'member_number' => 'MBR-PWVAL-001',
+                'joined_at' => '2026-01-15',
+                'password' => 'NewPassword123',
+                'password_confirmation' => 'DifferentPass999',
+            ]);
+
+        $mismatchResponse->assertRedirect(route('admin.members.edit', $member));
+        $mismatchResponse->assertSessionHasErrors('password');
+
+        $shortPasswordResponse = $this->actingAs($admin)
+            ->from(route('admin.members.edit', $member))
+            ->put(route('admin.members.update', $member), [
+                'name' => $memberUser->name,
+                'email' => $memberUser->email,
+                'member_number' => 'MBR-PWVAL-001',
+                'joined_at' => '2026-01-15',
+                'password' => 'short',
+                'password_confirmation' => 'short',
+            ]);
+
+        $shortPasswordResponse->assertRedirect(route('admin.members.edit', $member));
+        $shortPasswordResponse->assertSessionHasErrors('password');
+
+        $memberUser->refresh();
+        $this->assertSame($originalHash, $memberUser->password);
+    }
+
+    public function test_update_member_validates_joined_at_against_today_and_left_at(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $activeMember = Member::factory()->create([
+            'joined_at' => '2026-01-10',
+            'left_at' => null,
+        ]);
+
+        $futureResponse = $this->actingAs($admin)
+            ->from(route('admin.members.edit', $activeMember))
+            ->put(route('admin.members.update', $activeMember), [
+                'name' => $activeMember->user->name,
+                'email' => $activeMember->user->email,
+                'member_number' => $activeMember->member_number,
+                'joined_at' => now()->addDay()->toDateString(),
+            ]);
+
+        $futureResponse->assertRedirect(route('admin.members.edit', $activeMember));
+        $futureResponse->assertSessionHasErrors('joined_at');
+
+        $inactiveUser = User::factory()->member()->inactive()->create();
+        $inactiveMember = Member::factory()->for($inactiveUser)->inactive('2026-03-01')->create([
+            'joined_at' => '2025-12-01',
+        ]);
+
+        $afterLeftAtResponse = $this->actingAs($admin)
+            ->from(route('admin.members.edit', $inactiveMember))
+            ->put(route('admin.members.update', $inactiveMember), [
+                'name' => $inactiveUser->name,
+                'email' => $inactiveUser->email,
+                'member_number' => $inactiveMember->member_number,
+                'joined_at' => '2026-03-02',
+            ]);
+
+        $afterLeftAtResponse->assertRedirect(route('admin.members.edit', $inactiveMember));
+        $afterLeftAtResponse->assertSessionHasErrors('joined_at');
+
+        $onLeftAtResponse = $this->actingAs($admin)
+            ->put(route('admin.members.update', $inactiveMember), [
+                'name' => $inactiveUser->name,
+                'email' => $inactiveUser->email,
+                'member_number' => $inactiveMember->member_number,
+                'joined_at' => '2026-03-01',
+            ]);
+
+        $onLeftAtResponse->assertRedirect(route('admin.members.show', $inactiveMember));
+        $inactiveMember->refresh();
+        $this->assertSame('2026-03-01', $inactiveMember->joined_at->toDateString());
+        $this->assertSame('2026-03-01', $inactiveMember->left_at->toDateString());
+    }
+
+    public function test_update_member_rejects_empty_invalid_and_non_string_inputs(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $member = Member::factory()->create([
+            'member_number' => 'MBR-VAL-001',
+            'joined_at' => '2026-01-10',
+        ]);
+        $originalName = $member->user->name;
+
+        $emptyResponse = $this->actingAs($admin)
+            ->from(route('admin.members.edit', $member))
+            ->put(route('admin.members.update', $member), []);
+
+        $emptyResponse->assertRedirect(route('admin.members.edit', $member));
+        $emptyResponse->assertSessionHasErrors(['name', 'email', 'member_number', 'joined_at']);
+
+        $arrayResponse = $this->actingAs($admin)
+            ->from(route('admin.members.edit', $member))
+            ->put(route('admin.members.update', $member), [
+                'name' => ['array-name'],
+                'email' => ['array@kaskita.test'],
+                'member_number' => ['MBR-ARR'],
+                'joined_at' => ['2026-01-10'],
+                'password' => ['password123'],
+                'password_confirmation' => ['password123'],
+            ]);
+
+        $arrayResponse->assertRedirect(route('admin.members.edit', $member));
+        $arrayResponse->assertSessionHasErrors(['name', 'email', 'member_number', 'joined_at', 'password']);
+
+        $member->refresh();
+        $this->assertSame($originalName, $member->user->name);
+        $this->assertSame('MBR-VAL-001', $member->member_number);
+    }
+
+    public function test_update_member_ignores_role_status_and_left_at_and_delete_is_not_allowed(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $memberUser = User::factory()->member()->create([
+            'name' => 'Hendra Wijaya',
+            'email' => 'hendra@kaskita.test',
+        ]);
+        $member = Member::factory()->for($memberUser)->create([
+            'member_number' => 'MBR-SEC-001',
+            'membership_status' => 'active',
+            'joined_at' => '2026-01-10',
+            'left_at' => null,
+        ]);
+
+        $response = $this->actingAs($admin)->put(route('admin.members.update', $member), [
+            'name' => 'Hendra Wijaya Edited',
+            'email' => 'hendra@kaskita.test',
+            'member_number' => 'MBR-SEC-001',
+            'joined_at' => '2026-01-10',
+            'role' => 'admin',
+            'is_active' => false,
+            'membership_status' => 'inactive',
+            'left_at' => '2026-02-01',
+        ]);
+
+        $response->assertRedirect(route('admin.members.show', $member));
+
+        $memberUser->refresh();
+        $member->refresh();
+
+        $this->assertSame('Hendra Wijaya Edited', $memberUser->name);
+        $this->assertSame('member', $memberUser->role);
+        $this->assertTrue($memberUser->is_active);
+        $this->assertSame('active', $member->membership_status);
+        $this->assertNull($member->left_at);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.members.show', $member))
+            ->assertStatus(405);
+
+        $this->assertDatabaseHas('members', ['id' => $member->id]);
+        $this->assertDatabaseHas('users', ['id' => $memberUser->id]);
+    }
+
+    public function test_member_update_failure_rolls_back_user_changes(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $memberUser = User::factory()->member()->create([
+            'name' => 'Nama Sebelum Rollback',
+            'email' => 'before-rollback@kaskita.test',
+            'password' => 'BeforePass123',
+        ]);
+        $originalPasswordHash = $memberUser->password;
+
+        $member = Member::factory()->for($memberUser)->create([
+            'member_number' => 'MBR-RB-OLD',
+            'joined_at' => '2026-01-10',
+        ]);
+
+        $originalDispatcher = Member::getEventDispatcher();
+        $this->assertInstanceOf(Dispatcher::class, $originalDispatcher);
+
+        $updatingEvent = 'eloquent.updating: '.Member::class;
+        $originalUpdatingListeners = $originalDispatcher->getRawListeners()[$updatingEvent] ?? [];
+
+        $isolatedDispatcher = clone $originalDispatcher;
+        Member::setEventDispatcher($isolatedDispatcher);
+
+        Member::updating(function (): void {
+            throw new RuntimeException('Simulated member update failure.');
+        });
+
+        try {
+            $this->withoutExceptionHandling();
+
+            $this->actingAs($admin)->put(route('admin.members.update', $member), [
+                'name' => 'Nama Setelah Gagal',
+                'email' => 'after-rollback@kaskita.test',
+                'member_number' => 'MBR-RB-NEW',
+                'joined_at' => '2026-02-10',
+                'password' => 'NewPassAfterFail123',
+                'password_confirmation' => 'NewPassAfterFail123',
+            ]);
+
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Simulated member update failure.', $exception->getMessage());
+        } finally {
+            Member::setEventDispatcher($originalDispatcher);
+        }
+
+        $this->assertSame($originalDispatcher, Member::getEventDispatcher());
+        $this->assertSame(
+            $originalUpdatingListeners,
+            $originalDispatcher->getRawListeners()[$updatingEvent] ?? []
+        );
+
+        $memberUser->refresh();
+        $member->refresh();
+
+        $this->assertSame('Nama Sebelum Rollback', $memberUser->name);
+        $this->assertSame('before-rollback@kaskita.test', $memberUser->email);
+        $this->assertSame($originalPasswordHash, $memberUser->password);
+        $this->assertSame('MBR-RB-OLD', $member->member_number);
+        $this->assertSame('2026-01-10', $member->joined_at->toDateString());
+    }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreMemberRequest;
+use App\Http\Requests\Admin\UpdateMemberRequest;
 use App\Models\Member;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -93,5 +94,41 @@ class MemberController extends Controller
         return view('admin.members.show', [
             'member' => $member,
         ]);
+    }
+
+    public function edit(Member $member): View
+    {
+        $member->load('user');
+
+        return view('admin.members.edit', [
+            'member' => $member,
+        ]);
+    }
+
+    public function update(UpdateMemberRequest $request, Member $member): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        DB::transaction(function () use ($member, $validated): void {
+            $userData = [
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+            ];
+
+            if (filled($validated['password'] ?? null)) {
+                $userData['password'] = $validated['password'];
+            }
+
+            $member->user->fill($userData)->save();
+
+            $member->update([
+                'member_number' => $validated['member_number'],
+                'joined_at' => $validated['joined_at'],
+            ]);
+        });
+
+        return redirect()
+            ->route('admin.members.show', $member)
+            ->with('status', 'Data anggota berhasil diperbarui.');
     }
 }

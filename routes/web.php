@@ -45,6 +45,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::get('/members/{member}', [MemberController::class, 'show'])
                 ->name('members.show');
+
+            Route::get('/members/{member}/edit', [MemberController::class, 'edit'])
+                ->name('members.edit');
+
+            Route::put('/members/{member}', [MemberController::class, 'update'])
+                ->name('members.update');
         });
 
     // Member routes.

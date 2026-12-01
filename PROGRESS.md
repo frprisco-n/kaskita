@@ -4,7 +4,7 @@ This document tracks the development progress of KasKita.
 
 ## Current Status
 
-**Phase:** Authentication & Authorization (Foundation Hardening Complete — Next: Member Management)
+**Phase:** Administrator Features (Member Management Complete — Next: Bill Management)
 
 **Overall Status:** In Progress
 
@@ -44,7 +44,7 @@ This document tracks the development progress of KasKita.
 
 ### 5. Administrator Features
 - [ ] Administrator dashboard
-- [ ] Member management
+- [x] Member management
 - [ ] Bill management
 - [ ] Payment verification
 - [ ] Payment history
@@ -62,5 +62,6 @@ This document tracks the development progress of KasKita.
 - [x] Test authentication
 - [x] Test authorization (route-level RBAC and inactive session handling)
 - [x] Test database seeders
+- [x] Test member management (list, detail, create, edit, activate/deactivate, authorization, and transaction rollback)
 - [ ] Test core application workflows
 - [ ] Test payment verification rules

@@ -27,6 +27,14 @@ The project follows a simple versioning approach during development.
 - Administrator and test member seeders with environment-based passwords.
 - Role and active status factory states in `UserFactory`.
 - Automated Feature tests for authentication, authorization, and database seeders.
+- Shared responsive Admin Blade layout using Tailwind CSS v4 and Vite.
+- `MemberFactory` and `HasFactory` support on the `Member` model.
+- Admin member list with search (name, email, member number), membership status filter, and pagination.
+- Admin member detail view showing membership and linked account status without exposing sensitive fields.
+- Admin create member workflow with server-side validation, database transaction atomicity, and real-time client-side password validation feedback.
+- Admin edit member workflow with ignore-self unique validation, join date validation bounds, and optional password updates.
+- Admin member deactivation and activation actions with database transactions, `remember_token` clearing, redundant-action guards, non-member protection, and historical data preservation.
+- Automated Feature tests for Admin Member Management covering authorization, read, create, edit, activate/deactivate, and transaction rollback.
 
 ### Changed
 - Extended the users table with role and active status.
@@ -34,6 +42,7 @@ The project follows a simple versioning approach during development.
 - Updated User model with password hashing and active status casting.
 - Configured PHPUnit to use a dedicated MySQL testing database (`kaskita_test`) with forced environment overrides.
 - Disabled Laravel Fortify password reset and password update features for the MVP scope.
+- Updated the administrator dashboard view to extend the shared Admin layout and link to Member Management.
 
 ### Fixed
 - Prevented inactive accounts from logging in.

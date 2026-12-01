@@ -97,6 +97,53 @@
             </dl>
         </div>
 
+        @if ($bill->status === 'draft')
+            @php
+                $canPublish = $billMembers->isNotEmpty() && ! $hasInactiveRecipients && ! $hasPastDueDate;
+            @endphp
+
+            <div class="rounded-lg border border-slate-200 bg-white p-6">
+                <h2 class="text-base font-semibold text-slate-900">Publikasikan Tagihan</h2>
+                <p class="mt-1 text-sm text-slate-600">
+                    Mempublikasikan tagihan akan mengunci nominal dan daftar penerima sebagai snapshot resmi. Tagihan yang sudah dipublikasikan tidak dapat diedit kembali.
+                </p>
+
+                @if (! $canPublish)
+                    <div class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                        <p class="font-medium">Tagihan draft belum siap dipublikasikan:</p>
+                        <ul class="mt-1 list-disc space-y-1 pl-5 text-xs text-amber-800">
+                            @if ($billMembers->isEmpty())
+                                <li>Tagihan harus memiliki minimal satu penerima. Silakan edit draft untuk menambahkan penerima aktif.</li>
+                            @endif
+                            @if ($hasInactiveRecipients)
+                                <li>Terdapat penerima berstatus tidak aktif. Silakan edit draft terlebih dahulu untuk memperbarui daftar penerima.</li>
+                            @endif
+                            @if ($hasPastDueDate)
+                                <li>Tenggat pembayaran sudah melewati hari ini. Silakan edit draft terlebih dahulu untuk memperbarui tenggat pembayaran.</li>
+                            @endif
+                        </ul>
+                    </div>
+                @endif
+
+                <form
+                    method="POST"
+                    action="{{ route('admin.bills.publish', $bill) }}"
+                    class="mt-4"
+                    onsubmit="return confirm('Yakin ingin mempublikasikan tagihan ini? Setelah dipublikasikan, nominal dan daftar penerima tidak dapat diubah lagi.')"
+                >
+                    @csrf
+                    @method('PATCH')
+                    <button
+                        type="submit"
+                        @disabled(! $canPublish)
+                        class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-400"
+                    >
+                        Publikasikan Tagihan
+                    </button>
+                </form>
+            </div>
+        @endif
+
         <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div class="rounded-lg border border-slate-200 bg-white p-4">
                 <p class="text-xs font-medium uppercase tracking-wide text-slate-600">Total Kewajiban</p>

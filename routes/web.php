@@ -76,6 +76,9 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::put('/bills/{bill}', [BillController::class, 'update'])
                 ->name('bills.update');
+
+            Route::patch('/bills/{bill}/publish', [BillController::class, 'publish'])
+                ->name('bills.publish');
         });
 
     // Member routes.

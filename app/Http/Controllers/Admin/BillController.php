@@ -121,10 +121,17 @@ class BillController extends Controller
             'cancelled' => $billMembers->where('status', 'cancelled')->count(),
         ];
 
+        $hasInactiveRecipients = $billMembers->contains(
+            fn (BillMember $billMember): bool => $billMember->member?->membership_status !== 'active'
+        );
+        $hasPastDueDate = $bill->due_date->isBefore(today());
+
         return view('admin.bills.show', [
             'bill' => $bill,
             'billMembers' => $billMembers,
             'summary' => $summary,
+            'hasInactiveRecipients' => $hasInactiveRecipients,
+            'hasPastDueDate' => $hasPastDueDate,
         ]);
     }
 
@@ -216,5 +223,66 @@ class BillController extends Controller
         return redirect()
             ->route('admin.bills.show', $bill)
             ->with('status', 'Draft tagihan berhasil diperbarui.');
+    }
+
+    public function publish(Bill $bill): RedirectResponse
+    {
+        $errorMessage = DB::transaction(function () use ($bill): ?string {
+            $lockedBill = Bill::query()
+                ->whereKey($bill->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedBill->status === 'published') {
+                return 'Tagihan ini sudah dipublikasikan.';
+            }
+
+            if ($lockedBill->status !== 'draft') {
+                return 'Hanya tagihan berstatus draft yang dapat dipublikasikan.';
+            }
+
+            $existingBillMembers = $lockedBill->billMembers()
+                ->lockForUpdate()
+                ->get(['id', 'member_id', 'status']);
+
+            if ($existingBillMembers->isEmpty()) {
+                return 'Tagihan draft harus memiliki minimal satu penerima sebelum dipublikasikan.';
+            }
+
+            if ($existingBillMembers->contains(fn (BillMember $billMember): bool => $billMember->status !== 'unpaid')) {
+                abort(409, 'Draft tagihan memiliki status kewajiban anggota yang tidak valid untuk dipublikasikan.');
+            }
+
+            $hasInactiveRecipient = Member::query()
+                ->whereIn('id', $existingBillMembers->pluck('member_id'))
+                ->where('membership_status', '!=', 'active')
+                ->lockForUpdate()
+                ->exists();
+
+            if ($hasInactiveRecipient) {
+                return 'Tagihan draft masih memiliki penerima tidak aktif. Edit draft terlebih dahulu sebelum mempublikasikan.';
+            }
+
+            if ($lockedBill->due_date->isBefore(today())) {
+                return 'Tenggat pembayaran sudah lewat. Edit draft terlebih dahulu untuk memperbarui tenggat pembayaran.';
+            }
+
+            $lockedBill->forceFill([
+                'status' => 'published',
+                'published_at' => now(),
+            ])->save();
+
+            return null;
+        });
+
+        if ($errorMessage !== null) {
+            return redirect()
+                ->route('admin.bills.show', $bill)
+                ->with('error', $errorMessage);
+        }
+
+        return redirect()
+            ->route('admin.bills.show', $bill)
+            ->with('status', 'Tagihan berhasil dipublikasikan.');
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\BillController;
 use App\Http\Controllers\Admin\MemberController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -57,6 +58,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::patch('/members/{member}/activate', [MemberController::class, 'activate'])
                 ->name('members.activate');
+
+            Route::get('/bills', [BillController::class, 'index'])
+                ->name('bills.index');
+
+            Route::get('/bills/{bill}', [BillController::class, 'show'])
+                ->name('bills.show');
         });
 
     // Member routes.

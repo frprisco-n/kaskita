@@ -27,6 +27,12 @@
                     >
                         Anggota
                     </a>
+                    <a
+                        href="{{ route('admin.bills.index') }}"
+                        class="{{ request()->routeIs('admin.bills.*') ? 'text-slate-900 underline underline-offset-4' : 'text-slate-600 hover:text-slate-900' }}"
+                    >
+                        Tagihan
+                    </a>
                 </nav>
             </div>
 

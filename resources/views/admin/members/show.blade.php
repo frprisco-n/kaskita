@@ -88,5 +88,53 @@
                 @endif
             </dl>
         </div>
+
+        @if ($member->user->role === 'member')
+            <div class="rounded-lg border border-slate-200 bg-white p-6">
+                <h2 class="text-base font-semibold text-slate-900">Kelola Status Anggota</h2>
+
+                @if ($member->membership_status === 'active')
+                    <p class="mt-1 text-sm text-slate-600">
+                        Menonaktifkan anggota akan mengubah status keanggotaan menjadi tidak aktif, mencatat tanggal keluar hari ini, dan menonaktifkan akses login akun tanpa menghapus riwayat data.
+                    </p>
+
+                    <form
+                        method="POST"
+                        action="{{ route('admin.members.deactivate', $member) }}"
+                        class="mt-4"
+                        onsubmit="return confirm('Yakin ingin menonaktifkan anggota ini? Akun anggota tidak akan bisa login sampai diaktifkan kembali.')"
+                    >
+                        @csrf
+                        @method('PATCH')
+                        <button
+                            type="submit"
+                            class="rounded-md bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700"
+                        >
+                            Nonaktifkan Anggota
+                        </button>
+                    </form>
+                @else
+                    <p class="mt-1 text-sm text-slate-600">
+                        Mengaktifkan kembali anggota akan mengembalikan status keanggotaan menjadi aktif, menghapus tanggal keluar, dan membuka kembali akses login dengan password yang sudah ada.
+                    </p>
+
+                    <form
+                        method="POST"
+                        action="{{ route('admin.members.activate', $member) }}"
+                        class="mt-4"
+                        onsubmit="return confirm('Yakin ingin mengaktifkan kembali anggota ini?')"
+                    >
+                        @csrf
+                        @method('PATCH')
+                        <button
+                            type="submit"
+                            class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                        >
+                            Aktifkan Kembali Anggota
+                        </button>
+                    </form>
+                @endif
+            </div>
+        @endif
     </div>
 @endsection

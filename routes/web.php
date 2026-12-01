@@ -51,6 +51,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::put('/members/{member}', [MemberController::class, 'update'])
                 ->name('members.update');
+
+            Route::patch('/members/{member}/deactivate', [MemberController::class, 'deactivate'])
+                ->name('members.deactivate');
+
+            Route::patch('/members/{member}/activate', [MemberController::class, 'activate'])
+                ->name('members.activate');
         });
 
     // Member routes.

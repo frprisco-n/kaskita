@@ -6,6 +6,7 @@ use App\Models\Member;
 use App\Models\User;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 use Tests\TestCase;
@@ -1202,5 +1203,403 @@ class MemberManagementTest extends TestCase
         $this->assertSame($originalPasswordHash, $memberUser->password);
         $this->assertSame('MBR-RB-OLD', $member->member_number);
         $this->assertSame('2026-01-10', $member->joined_at->toDateString());
+    }
+
+    public function test_guest_cannot_deactivate_or_activate_member(): void
+    {
+        $activeMember = Member::factory()->create();
+        $inactiveUser = User::factory()->member()->inactive()->create();
+        $inactiveMember = Member::factory()->for($inactiveUser)->inactive('2026-04-01')->create();
+
+        $this->patch(route('admin.members.deactivate', $activeMember))
+            ->assertRedirect(route('login'));
+
+        $this->patch(route('admin.members.activate', $inactiveMember))
+            ->assertRedirect(route('login'));
+
+        $activeMember->refresh();
+        $inactiveMember->refresh();
+
+        $this->assertSame('active', $activeMember->membership_status);
+        $this->assertTrue($activeMember->user->is_active);
+        $this->assertSame('inactive', $inactiveMember->membership_status);
+        $this->assertFalse($inactiveMember->user->is_active);
+    }
+
+    public function test_member_cannot_deactivate_or_activate_own_or_other_member_account(): void
+    {
+        $ownUser = User::factory()->member()->create();
+        $ownMember = Member::factory()->for($ownUser)->create();
+
+        $otherInactiveUser = User::factory()->member()->inactive()->create();
+        $otherInactiveMember = Member::factory()->for($otherInactiveUser)->inactive('2026-04-01')->create();
+
+        $this->actingAs($ownUser)
+            ->patch(route('admin.members.deactivate', $ownMember))
+            ->assertForbidden();
+
+        $this->actingAs($ownUser)
+            ->patch(route('admin.members.activate', $otherInactiveMember))
+            ->assertForbidden();
+
+        $ownMember->refresh();
+        $ownUser->refresh();
+        $otherInactiveMember->refresh();
+        $otherInactiveUser->refresh();
+
+        $this->assertSame('active', $ownMember->membership_status);
+        $this->assertTrue($ownUser->is_active);
+        $this->assertSame('inactive', $otherInactiveMember->membership_status);
+        $this->assertFalse($otherInactiveUser->is_active);
+    }
+
+    public function test_inactive_admin_cannot_deactivate_or_activate_member(): void
+    {
+        $inactiveAdmin = User::factory()->admin()->inactive()->create();
+        $activeMember = Member::factory()->create();
+        $inactiveUser = User::factory()->member()->inactive()->create();
+        $inactiveMember = Member::factory()->for($inactiveUser)->inactive('2026-04-01')->create();
+
+        $deactivateResponse = $this->actingAs($inactiveAdmin)
+            ->patch(route('admin.members.deactivate', $activeMember));
+
+        $deactivateResponse->assertRedirect(route('login'));
+        $deactivateResponse->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $activateResponse = $this->actingAs($inactiveAdmin)
+            ->patch(route('admin.members.activate', $inactiveMember));
+
+        $activateResponse->assertRedirect(route('login'));
+        $activateResponse->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->assertSame('active', $activeMember->fresh()->membership_status);
+        $this->assertSame('inactive', $inactiveMember->fresh()->membership_status);
+    }
+
+    public function test_nonexistent_member_deactivate_and_activate_return_not_found(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->patch(route('admin.members.deactivate', ['member' => 999999]))
+            ->assertNotFound();
+
+        $this->actingAs($admin)
+            ->patch(route('admin.members.activate', ['member' => 999999]))
+            ->assertNotFound();
+    }
+
+    public function test_admin_cannot_deactivate_or_activate_member_linked_to_non_member_user(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $otherAdmin = User::factory()->admin()->create([
+            'remember_token' => 'ADMIN_REMEMBER_TOKEN',
+        ]);
+        $adminMemberRecord = Member::factory()->for($otherAdmin)->create([
+            'membership_status' => 'active',
+            'left_at' => null,
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.members.deactivate', $adminMemberRecord))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->patch(route('admin.members.activate', $adminMemberRecord))
+            ->assertForbidden();
+
+        $otherAdmin->refresh();
+        $adminMemberRecord->refresh();
+
+        $this->assertTrue($otherAdmin->is_active);
+        $this->assertSame('ADMIN_REMEMBER_TOKEN', $otherAdmin->remember_token);
+        $this->assertSame('active', $adminMemberRecord->membership_status);
+        $this->assertNull($adminMemberRecord->left_at);
+    }
+
+    public function test_admin_can_deactivate_member_and_block_login_and_existing_session(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $memberUser = User::factory()->member()->create([
+            'email' => 'deaktif@kaskita.test',
+            'password' => 'MemberPass123',
+            'remember_token' => 'EXISTING_REMEMBER_TOKEN',
+        ]);
+        $member = Member::factory()->for($memberUser)->create([
+            'membership_status' => 'active',
+            'joined_at' => '2026-01-10',
+            'left_at' => null,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->patch(route('admin.members.deactivate', $member));
+
+        $response->assertRedirect(route('admin.members.show', $member));
+        $response->assertSessionHas('status', 'Anggota berhasil dinonaktifkan.');
+
+        $member->refresh();
+        $memberUser->refresh();
+
+        $this->assertSame('inactive', $member->membership_status);
+        $this->assertSame(now()->toDateString(), $member->left_at?->toDateString());
+        $this->assertFalse($memberUser->is_active);
+        $this->assertNull($memberUser->remember_token);
+        $this->assertDatabaseHas('members', ['id' => $member->id]);
+        $this->assertDatabaseHas('users', ['id' => $memberUser->id]);
+
+        $this->actingAs($admin)->post(route('logout'));
+
+        $this->from(route('login'))
+            ->post(route('login.store'), [
+                'email' => 'deaktif@kaskita.test',
+                'password' => 'MemberPass123',
+            ])
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $sessionResponse = $this->actingAs($memberUser)
+            ->get(route('member.dashboard'));
+
+        $sessionResponse->assertRedirect(route('login'));
+        $sessionResponse->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_admin_can_activate_inactive_member_preserving_password_and_restoring_login(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $memberUser = User::factory()->member()->inactive()->create([
+            'email' => 'reaktif@kaskita.test',
+            'password' => 'ExistingPass789',
+        ]);
+        $originalPasswordHash = $memberUser->password;
+
+        $member = Member::factory()->for($memberUser)->inactive('2026-05-10')->create([
+            'joined_at' => '2026-01-10',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->patch(route('admin.members.activate', $member));
+
+        $response->assertRedirect(route('admin.members.show', $member));
+        $response->assertSessionHas('status', 'Anggota berhasil diaktifkan kembali.');
+
+        $member->refresh();
+        $memberUser->refresh();
+
+        $this->assertSame('active', $member->membership_status);
+        $this->assertNull($member->left_at);
+        $this->assertTrue($memberUser->is_active);
+        $this->assertSame($originalPasswordHash, $memberUser->password);
+
+        $this->actingAs($admin)->post(route('logout'));
+
+        $this->post(route('login.store'), [
+            'email' => 'reaktif@kaskita.test',
+            'password' => 'ExistingPass789',
+        ])->assertRedirect(route('home'));
+
+        $this->assertAuthenticatedAs($memberUser);
+
+        $this->get(route('member.dashboard'))->assertOk();
+    }
+
+    public function test_redundant_deactivate_and_activate_actions_are_prevented(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $inactiveUser = User::factory()->member()->inactive()->create();
+        $inactiveMember = Member::factory()->for($inactiveUser)->inactive('2025-10-01')->create([
+            'joined_at' => '2025-01-01',
+        ]);
+
+        $redundantDeactivate = $this->actingAs($admin)
+            ->patch(route('admin.members.deactivate', $inactiveMember));
+
+        $redundantDeactivate->assertRedirect(route('admin.members.show', $inactiveMember));
+        $redundantDeactivate->assertSessionHas('error', 'Anggota ini sudah berstatus tidak aktif.');
+
+        $inactiveMember->refresh();
+        $this->assertSame('inactive', $inactiveMember->membership_status);
+        $this->assertSame('2025-10-01', $inactiveMember->left_at?->toDateString());
+
+        $activeMember = Member::factory()->create([
+            'membership_status' => 'active',
+            'left_at' => null,
+        ]);
+
+        $redundantActivate = $this->actingAs($admin)
+            ->patch(route('admin.members.activate', $activeMember));
+
+        $redundantActivate->assertRedirect(route('admin.members.show', $activeMember));
+        $redundantActivate->assertSessionHas('error', 'Anggota ini sudah berstatus aktif.');
+
+        $activeMember->refresh();
+        $this->assertSame('active', $activeMember->membership_status);
+        $this->assertNull($activeMember->left_at);
+        $this->assertTrue($activeMember->user->is_active);
+    }
+
+    public function test_deactivating_and_activating_member_preserves_historical_financial_records(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $member = Member::factory()->create([
+            'membership_status' => 'active',
+            'joined_at' => '2026-01-01',
+            'left_at' => null,
+        ]);
+
+        $now = now();
+
+        $billId = DB::table('bills')->insertGetId([
+            'created_by' => $admin->id,
+            'title' => 'Iuran Bulanan Januari',
+            'description' => 'Tagihan kas rutin',
+            'amount' => 50000.00,
+            'due_date' => '2026-01-31',
+            'status' => 'published',
+            'published_at' => $now,
+            'cancelled_at' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $billMemberId = DB::table('bill_members')->insertGetId([
+            'bill_id' => $billId,
+            'member_id' => $member->id,
+            'status' => 'paid',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $paymentId = DB::table('payments')->insertGetId([
+            'bill_member_id' => $billMemberId,
+            'amount' => 50000.00,
+            'proof_path' => 'proofs/januari-001.jpg',
+            'status' => 'verified',
+            'reviewed_by' => $admin->id,
+            'reviewed_at' => $now,
+            'rejection_reason' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.members.deactivate', $member))
+            ->assertRedirect(route('admin.members.show', $member));
+
+        $this->assertDatabaseHas('users', ['id' => $member->user_id, 'is_active' => false]);
+        $this->assertDatabaseHas('members', ['id' => $member->id, 'membership_status' => 'inactive']);
+        $this->assertDatabaseHas('bills', ['id' => $billId, 'title' => 'Iuran Bulanan Januari']);
+        $this->assertDatabaseHas('bill_members', ['id' => $billMemberId, 'member_id' => $member->id, 'status' => 'paid']);
+        $this->assertDatabaseHas('payments', ['id' => $paymentId, 'bill_member_id' => $billMemberId, 'status' => 'verified']);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.members.activate', $member))
+            ->assertRedirect(route('admin.members.show', $member));
+
+        $this->assertDatabaseHas('users', ['id' => $member->user_id, 'is_active' => true]);
+        $this->assertDatabaseHas('members', ['id' => $member->id, 'membership_status' => 'active', 'left_at' => null]);
+        $this->assertDatabaseHas('bills', ['id' => $billId]);
+        $this->assertDatabaseHas('bill_members', ['id' => $billMemberId, 'status' => 'paid']);
+        $this->assertDatabaseHas('payments', ['id' => $paymentId, 'status' => 'verified']);
+    }
+
+    public function test_status_update_failure_rolls_back_member_and_user_changes(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $activeUser = User::factory()->member()->create([
+            'remember_token' => 'KEEP_THIS_TOKEN',
+        ]);
+        $activeMember = Member::factory()->for($activeUser)->create([
+            'membership_status' => 'active',
+            'left_at' => null,
+        ]);
+
+        $inactiveUser = User::factory()->member()->inactive()->create();
+        $inactiveMember = Member::factory()->for($inactiveUser)->inactive('2026-04-15')->create();
+
+        $originalDispatcher = User::getEventDispatcher();
+        $this->assertInstanceOf(Dispatcher::class, $originalDispatcher);
+
+        $updatingEvent = 'eloquent.updating: '.User::class;
+        $originalUpdatingListeners = $originalDispatcher->getRawListeners()[$updatingEvent] ?? [];
+
+        $isolatedDispatcher = clone $originalDispatcher;
+        User::setEventDispatcher($isolatedDispatcher);
+
+        User::updating(function (): void {
+            throw new RuntimeException('Simulated user status update failure.');
+        });
+
+        try {
+            $this->withoutExceptionHandling();
+
+            try {
+                $this->actingAs($admin)
+                    ->patch(route('admin.members.deactivate', $activeMember));
+
+                $this->fail('Expected RuntimeException on deactivate was not thrown.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame('Simulated user status update failure.', $exception->getMessage());
+            }
+
+            try {
+                $this->actingAs($admin)
+                    ->patch(route('admin.members.activate', $inactiveMember));
+
+                $this->fail('Expected RuntimeException on activate was not thrown.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame('Simulated user status update failure.', $exception->getMessage());
+            }
+        } finally {
+            User::setEventDispatcher($originalDispatcher);
+        }
+
+        $this->assertSame($originalDispatcher, User::getEventDispatcher());
+        $this->assertSame(
+            $originalUpdatingListeners,
+            $originalDispatcher->getRawListeners()[$updatingEvent] ?? []
+        );
+
+        $activeMember->refresh();
+        $activeUser->refresh();
+        $this->assertSame('active', $activeMember->membership_status);
+        $this->assertNull($activeMember->left_at);
+        $this->assertTrue($activeUser->is_active);
+        $this->assertSame('KEEP_THIS_TOKEN', $activeUser->remember_token);
+
+        $inactiveMember->refresh();
+        $inactiveUser->refresh();
+        $this->assertSame('inactive', $inactiveMember->membership_status);
+        $this->assertSame('2026-04-15', $inactiveMember->left_at?->toDateString());
+        $this->assertFalse($inactiveUser->is_active);
+    }
+
+    public function test_member_detail_page_shows_appropriate_status_action_button(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $activeMember = Member::factory()->create([
+            'membership_status' => 'active',
+        ]);
+
+        $inactiveUser = User::factory()->member()->inactive()->create();
+        $inactiveMember = Member::factory()->for($inactiveUser)->inactive('2026-05-01')->create();
+
+        $this->actingAs($admin)
+            ->get(route('admin.members.show', $activeMember))
+            ->assertOk()
+            ->assertSee('Nonaktifkan Anggota')
+            ->assertDontSee('Aktifkan Kembali Anggota');
+
+        $this->actingAs($admin)
+            ->get(route('admin.members.show', $inactiveMember))
+            ->assertOk()
+            ->assertSee('Aktifkan Kembali Anggota')
+            ->assertDontSee('Nonaktifkan Anggota');
     }
 }

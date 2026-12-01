@@ -131,4 +131,61 @@ class MemberController extends Controller
             ->route('admin.members.show', $member)
             ->with('status', 'Data anggota berhasil diperbarui.');
     }
+
+    public function deactivate(Member $member): RedirectResponse
+    {
+        $member->load('user');
+
+        abort_unless($member->user->role === 'member', 403);
+
+        if ($member->membership_status === 'inactive' && ! $member->user->is_active) {
+            return redirect()
+                ->route('admin.members.show', $member)
+                ->with('error', 'Anggota ini sudah berstatus tidak aktif.');
+        }
+
+        DB::transaction(function () use ($member): void {
+            $member->update([
+                'membership_status' => 'inactive',
+                'left_at' => $member->left_at ?? now()->toDateString(),
+            ]);
+
+            $member->user->forceFill([
+                'is_active' => false,
+                'remember_token' => null,
+            ])->save();
+        });
+
+        return redirect()
+            ->route('admin.members.show', $member)
+            ->with('status', 'Anggota berhasil dinonaktifkan.');
+    }
+
+    public function activate(Member $member): RedirectResponse
+    {
+        $member->load('user');
+
+        abort_unless($member->user->role === 'member', 403);
+
+        if ($member->membership_status === 'active' && $member->user->is_active) {
+            return redirect()
+                ->route('admin.members.show', $member)
+                ->with('error', 'Anggota ini sudah berstatus aktif.');
+        }
+
+        DB::transaction(function () use ($member): void {
+            $member->update([
+                'membership_status' => 'active',
+                'left_at' => null,
+            ]);
+
+            $member->user->forceFill([
+                'is_active' => true,
+            ])->save();
+        });
+
+        return redirect()
+            ->route('admin.members.show', $member)
+            ->with('status', 'Anggota berhasil diaktifkan kembali.');
+    }
 }

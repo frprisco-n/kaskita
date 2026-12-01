@@ -62,6 +62,12 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/bills', [BillController::class, 'index'])
                 ->name('bills.index');
 
+            Route::get('/bills/create', [BillController::class, 'create'])
+                ->name('bills.create');
+
+            Route::post('/bills', [BillController::class, 'store'])
+                ->name('bills.store');
+
             Route::get('/bills/{bill}', [BillController::class, 'show'])
                 ->name('bills.show');
         });

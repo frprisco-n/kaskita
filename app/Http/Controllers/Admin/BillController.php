@@ -3,9 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreBillRequest;
 use App\Models\Bill;
 use App\Models\BillMember;
+use App\Models\Member;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class BillController extends Controller
@@ -48,6 +52,54 @@ class BillController extends Controller
             'search' => $search,
             'status' => $status,
         ]);
+    }
+
+    public function create(): View
+    {
+        $activeMembers = Member::query()
+            ->with('user:id,name')
+            ->where('membership_status', 'active')
+            ->orderBy('member_number')
+            ->get(['id', 'user_id', 'member_number']);
+
+        return view('admin.bills.create', [
+            'activeMembers' => $activeMembers,
+        ]);
+    }
+
+    public function store(StoreBillRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+        $creatorId = (int) $request->user()->id;
+
+        $bill = DB::transaction(function () use ($validated, $creatorId): Bill {
+            $bill = new Bill;
+            $bill->forceFill([
+                'created_by' => $creatorId,
+                'title' => $validated['title'],
+                'description' => $validated['description'] ?? null,
+                'amount' => $validated['amount'],
+                'due_date' => $validated['due_date'],
+                'status' => 'draft',
+                'published_at' => null,
+                'cancelled_at' => null,
+            ])->save();
+
+            foreach ($validated['member_ids'] as $memberId) {
+                $billMember = new BillMember;
+                $billMember->forceFill([
+                    'bill_id' => $bill->id,
+                    'member_id' => (int) $memberId,
+                    'status' => 'unpaid',
+                ])->save();
+            }
+
+            return $bill;
+        });
+
+        return redirect()
+            ->route('admin.bills.show', $bill)
+            ->with('status', 'Draft tagihan berhasil dibuat.');
     }
 
     public function show(Bill $bill): View

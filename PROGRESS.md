@@ -4,7 +4,7 @@ This document tracks the development progress of KasKita.
 
 ## Current Status
 
-**Phase:** Administrator Features (Member Management & Bill Management Complete — Next: Planning / TBD)
+**Phase:** Core Payment Workflows (Member Management, Bill Management, Payment Submission & Verification, and Payment History Complete — Next: Planning / TBD)
 
 **Overall Status:** In Progress
 
@@ -50,16 +50,17 @@ This document tracks the development progress of KasKita.
   - [x] Stage 2 — Create draft bill with active recipient snapshot and transactional persistence
   - [x] Stage 3 — Edit draft bill with diff-based recipient sync and immutable published-bill guard
   - [x] Stage 4 — Publish draft bill with server-side timestamp, row locking, and readiness guards
-- [ ] Payment verification
-- [ ] Payment history
+- [x] Payment verification
+  - [x] Stage 3 — Admin review queue, private proof access, transactional verify/reject with mandatory rejection reason, and historical inactive-member review
+- [x] Payment history (admin payment list, status filters, search, and per-obligation submission history)
 - [ ] Financial summary
 
 ### 6. Member Features
 - [ ] Member dashboard
-- [ ] View personal bills
-- [ ] Submit payment proof
-- [ ] View payment history
-- [ ] Resubmit rejected payment proof
+- [x] View personal bills (Stage 1 — Member layout, published bill list/detail, status filters, pagination, and overdue indicator)
+- [x] Submit payment proof (Stage 2 — Server-validated upload, PNG sanitization, private local storage, and authorized proof access)
+- [x] View payment history (Stage 4 — Read-only cross-bill payment history with status filters, search, and pagination)
+- [x] Resubmit rejected payment proof (Stage 2 & Stage 3 — Preserves rejected history and allows new submission attempts)
 
 ### 7. Testing & Finalization
 - [x] Configure dedicated MySQL testing database (`kaskita_test`)
@@ -68,5 +69,6 @@ This document tracks the development progress of KasKita.
 - [x] Test database seeders
 - [x] Test member management (list, detail, create, edit, activate/deactivate, authorization, and transaction rollback)
 - [x] Test bill management (list, detail, create draft, edit draft, publish, authorization, readiness guards, and transaction rollback)
+- [x] Test payment submission and history (member bills, upload validation, PNG sanitization, private proof access, resubmission, payment history, authorization, and rollback)
+- [x] Test payment verification rules (admin review queue, private proof access, verify/reject transitions, rejection validation, inactive-member review, transaction rollback, and unique constraint handling)
 - [ ] Test core application workflows
-- [ ] Test payment verification rules

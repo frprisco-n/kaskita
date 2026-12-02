@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Bill;
 use App\Models\BillMember;
 use App\Models\Member;
+use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -65,6 +66,10 @@ class BillController extends Controller
         $payments = $billMember->payments;
         $latestPayment = $payments->first();
         $isOverdue = $billMember->status === 'unpaid' && $billMember->bill->due_date->isBefore(today());
+        $hasPendingPayment = $payments->contains(
+            fn (Payment $payment): bool => $payment->status === 'pending'
+        );
+        $canSubmitPayment = $billMember->status === 'unpaid' && ! $hasPendingPayment;
 
         return view('member.bills.show', [
             'billMember' => $billMember,
@@ -72,6 +77,8 @@ class BillController extends Controller
             'payments' => $payments,
             'latestPayment' => $latestPayment,
             'isOverdue' => $isOverdue,
+            'hasPendingPayment' => $hasPendingPayment,
+            'canSubmitPayment' => $canSubmitPayment,
         ]);
     }
 

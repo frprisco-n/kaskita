@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\BillController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Member\BillController as MemberBillController;
+use App\Http\Controllers\Member\PaymentController as MemberPaymentController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -96,5 +97,11 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::get('/bills/{billMember}', [MemberBillController::class, 'show'])
                 ->name('bills.show');
+
+            Route::post('/bills/{billMember}/payments', [MemberPaymentController::class, 'store'])
+                ->name('bills.payments.store');
+
+            Route::get('/payments/{payment}/proof', [MemberPaymentController::class, 'proof'])
+                ->name('payments.proof');
         });
 });

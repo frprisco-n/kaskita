@@ -99,6 +99,79 @@
             </dl>
         </div>
 
+        @if ($canSubmitPayment)
+            <div class="rounded-lg border border-slate-200 bg-white p-6">
+                <h2 class="text-base font-semibold text-slate-900">
+                    {{ $latestPayment?->status === 'rejected' ? 'Kirim Ulang Bukti Pembayaran' : 'Kirim Bukti Pembayaran' }}
+                </h2>
+                <p class="mt-1 text-sm text-slate-600">
+                    Unggah bukti pembayaran sebesar Rp {{ number_format((float) $bill->amount, 0, ',', '.') }}.
+                    Pengajuan akan berstatus menunggu verifikasi hingga diperiksa secara manual oleh administrator.
+                </p>
+
+                @if ($latestPayment?->status === 'rejected')
+                    <div class="mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+                        <p class="font-medium">Pengajuan sebelumnya ditolak oleh administrator.</p>
+                        @if ($latestPayment->rejection_reason !== null && $latestPayment->rejection_reason !== '')
+                            <p class="mt-1 text-rose-800">
+                                Alasan penolakan: {{ $latestPayment->rejection_reason }}
+                            </p>
+                        @endif
+                        <p class="mt-1 text-xs text-rose-800">
+                            Silakan kirim bukti pembayaran baru di bawah ini. Riwayat pengajuan sebelumnya tetap tersimpan.
+                        </p>
+                    </div>
+                @endif
+
+                <form
+                    method="POST"
+                    action="{{ route('member.bills.payments.store', $billMember) }}"
+                    enctype="multipart/form-data"
+                    class="mt-4 space-y-4"
+                    onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Mengirim...'; }"
+                >
+                    @csrf
+
+                    <div>
+                        <label for="proof" class="block text-sm font-medium text-slate-700">
+                            File Bukti Pembayaran
+                        </label>
+                        <input
+                            id="proof"
+                            name="proof"
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.pdf"
+                            required
+                            class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 file:mr-4 file:rounded-md file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-slate-800 focus:border-slate-500 focus:outline-none"
+                        >
+                        <p class="mt-1 text-xs text-slate-600">
+                            Format yang diterima: JPG, JPEG, PNG, atau PDF. Ukuran maksimal 10 MB per file.
+                        </p>
+                        @error('proof')
+                            <p class="mt-1 text-sm text-rose-700">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <button
+                            type="submit"
+                            class="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+                        >
+                            {{ $latestPayment?->status === 'rejected' ? 'Kirim Ulang Bukti Pembayaran' : 'Kirim Bukti Pembayaran' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        @elseif ($hasPendingPayment)
+            <div class="rounded-lg border border-sky-200 bg-sky-50 p-6 text-sm text-sky-900">
+                <h2 class="text-base font-semibold text-sky-900">Pengajuan Sedang Menunggu Verifikasi</h2>
+                <p class="mt-1 text-sky-800">
+                    Bukti pembayaran Anda telah diterima dan sedang menunggu verifikasi manual oleh administrator.
+                    Status kewajiban akan diperbarui menjadi lunas setelah pembayaran disetujui.
+                </p>
+            </div>
+        @endif
+
         <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
             <div class="border-b border-slate-200 px-6 py-4">
                 <h2 class="text-base font-semibold text-slate-900">Riwayat Pengajuan Pembayaran</h2>
@@ -121,6 +194,7 @@
                                 <th scope="col" class="px-6 py-3">Status</th>
                                 <th scope="col" class="px-6 py-3">Waktu Verifikasi</th>
                                 <th scope="col" class="px-6 py-3">Alasan Penolakan</th>
+                                <th scope="col" class="px-6 py-3 text-right">Bukti</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200 bg-white">
@@ -156,6 +230,16 @@
                                         @else
                                             -
                                         @endif
+                                    </td>
+                                    <td class="whitespace-nowrap px-6 py-3 text-right">
+                                        <a
+                                            href="{{ route('member.payments.proof', $payment) }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="font-medium text-slate-900 underline underline-offset-4 hover:text-slate-700"
+                                        >
+                                            Lihat Bukti
+                                        </a>
                                     </td>
                                 </tr>
                             @endforeach

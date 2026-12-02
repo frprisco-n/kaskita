@@ -41,4 +41,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Bill::class, 'created_by');
     }
+
+    public function reviewedPayments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'reviewed_by');
+    }
 }

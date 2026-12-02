@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\BillController;
 use App\Http\Controllers\Admin\MemberController;
+use App\Http\Controllers\Member\BillController as MemberBillController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -89,5 +90,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/dashboard', function () {
                 return view('member.dashboard');
             })->name('dashboard');
+
+            Route::get('/bills', [MemberBillController::class, 'index'])
+                ->name('bills.index');
+
+            Route::get('/bills/{billMember}', [MemberBillController::class, 'show'])
+                ->name('bills.show');
         });
 });

@@ -51,6 +51,8 @@ class AuthorizationTest extends TestCase
 
     public function test_member_can_access_member_dashboard(): void
     {
+        $this->withoutVite();
+
         $member = User::factory()->member()->create();
 
         $response = $this->actingAs($member)->get(route('member.dashboard'));

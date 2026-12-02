@@ -117,6 +117,9 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/bills/{billMember}/payments', [MemberPaymentController::class, 'store'])
                 ->name('bills.payments.store');
 
+            Route::get('/payments', [MemberPaymentController::class, 'index'])
+                ->name('payments.index');
+
             Route::get('/payments/{payment}/proof', [MemberPaymentController::class, 'proof'])
                 ->name('payments.proof');
         });

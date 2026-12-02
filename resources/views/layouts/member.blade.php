@@ -27,6 +27,12 @@
                     >
                         Tagihan Saya
                     </a>
+                    <a
+                        href="{{ route('member.payments.index') }}"
+                        class="{{ request()->routeIs('member.payments.*') ? 'text-slate-900 underline underline-offset-4' : 'text-slate-600 hover:text-slate-900' }}"
+                    >
+                        Riwayat Pembayaran
+                    </a>
                 </nav>
             </div>
 

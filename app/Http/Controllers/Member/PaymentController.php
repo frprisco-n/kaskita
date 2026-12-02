@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -28,6 +29,50 @@ class PaymentController extends Controller
     private const int MAX_PNG_HEIGHT = 6000;
 
     private const int MAX_PNG_TOTAL_PIXELS = 12_000_000;
+
+    public function index(Request $request): View
+    {
+        $member = $this->resolveActiveMember($request);
+
+        $rawSearch = $request->query('search');
+        $search = is_string($rawSearch) ? trim($rawSearch) : '';
+
+        $rawStatus = $request->query('status');
+        $status = is_string($rawStatus) && in_array($rawStatus, ['all', 'pending', 'verified', 'rejected'], true)
+            ? $rawStatus
+            : 'all';
+
+        $escapedSearch = addcslashes($search, '%_\\');
+
+        $payments = Payment::query()
+            ->with(['billMember.bill'])
+            ->whereHas('billMember', function ($billMemberQuery) use ($member, $search, $escapedSearch): void {
+                $billMemberQuery
+                    ->where('member_id', $member->id)
+                    ->whereHas('bill', function ($billQuery) use ($search, $escapedSearch): void {
+                        $billQuery->where('status', 'published')
+                            ->when($search !== '', function ($query) use ($escapedSearch): void {
+                                $query->where('title', 'like', "%{$escapedSearch}%");
+                            });
+                    });
+            })
+            ->when($status !== 'all', function ($query) use ($status): void {
+                $query->where('status', $status);
+            })
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(10)
+            ->appends(array_filter([
+                'search' => $search !== '' ? $search : null,
+                'status' => $status !== 'all' ? $status : null,
+            ], fn (?string $value): bool => $value !== null));
+
+        return view('member.payments.index', [
+            'payments' => $payments,
+            'search' => $search,
+            'status' => $status,
+        ]);
+    }
 
     public function store(StorePaymentRequest $request, BillMember $billMember): RedirectResponse
     {

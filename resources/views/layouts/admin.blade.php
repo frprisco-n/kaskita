@@ -33,6 +33,12 @@
                     >
                         Tagihan
                     </a>
+                    <a
+                        href="{{ route('admin.payments.index') }}"
+                        class="{{ request()->routeIs('admin.payments.*') ? 'text-slate-900 underline underline-offset-4' : 'text-slate-600 hover:text-slate-900' }}"
+                    >
+                        Pembayaran
+                    </a>
                 </nav>
             </div>
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\BillController;
 use App\Http\Controllers\Admin\MemberController;
+use App\Http\Controllers\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Member\BillController as MemberBillController;
 use App\Http\Controllers\Member\PaymentController as MemberPaymentController;
 use Illuminate\Http\Request;
@@ -81,6 +82,21 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::patch('/bills/{bill}/publish', [BillController::class, 'publish'])
                 ->name('bills.publish');
+
+            Route::get('/payments', [AdminPaymentController::class, 'index'])
+                ->name('payments.index');
+
+            Route::get('/payments/{payment}', [AdminPaymentController::class, 'show'])
+                ->name('payments.show');
+
+            Route::get('/payments/{payment}/proof', [AdminPaymentController::class, 'proof'])
+                ->name('payments.proof');
+
+            Route::patch('/payments/{payment}/verify', [AdminPaymentController::class, 'verify'])
+                ->name('payments.verify');
+
+            Route::patch('/payments/{payment}/reject', [AdminPaymentController::class, 'reject'])
+                ->name('payments.reject');
         });
 
     // Member routes.

@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -80,5 +82,91 @@ class AuthenticationTest extends TestCase
 
         $response->assertRedirect('/');
         $this->assertGuest();
+    }
+
+    public function test_authenticated_admin_and_member_hitting_root_redirect_to_home(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $member = User::factory()->member()->create();
+
+        $this->actingAs($admin)
+            ->get('/')
+            ->assertRedirect(route('home'));
+
+        $this->actingAs($admin)
+            ->get(route('home'))
+            ->assertRedirect(route('admin.dashboard'));
+
+        $this->actingAs($member)
+            ->get('/')
+            ->assertRedirect(route('home'));
+
+        $this->actingAs($member)
+            ->get(route('home'))
+            ->assertRedirect(route('member.dashboard'));
+    }
+
+    public function test_login_with_remember_me_sets_remember_token(): void
+    {
+        $user = User::factory()->member()->create([
+            'password' => 'password',
+            'remember_token' => null,
+        ]);
+
+        $response = $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+            'remember' => 'on',
+        ]);
+
+        $response->assertRedirect(route('home'));
+        $this->assertAuthenticatedAs($user);
+
+        $user->refresh();
+        $this->assertNotNull($user->remember_token);
+        $this->assertNotSame('', $user->remember_token);
+    }
+
+    public function test_login_is_rate_limited_after_five_failed_attempts(): void
+    {
+        $email = 'rate-limit-isolated@kaskita.test';
+        $ip = '127.0.0.1';
+        $throttleKey = Str::transliterate(Str::lower($email).'|'.$ip);
+        $middlewareThrottleKey = md5('login'.$throttleKey);
+
+        RateLimiter::clear($throttleKey);
+        RateLimiter::clear($middlewareThrottleKey);
+
+        try {
+            $user = User::factory()->member()->create([
+                'email' => $email,
+                'password' => 'valid-secret-password',
+            ]);
+
+            for ($attempt = 1; $attempt <= 5; $attempt++) {
+                $this->withServerVariables(['REMOTE_ADDR' => $ip])
+                    ->from(route('login'))
+                    ->post(route('login.store'), [
+                        'email' => $user->email,
+                        'password' => 'wrong-password',
+                    ])
+                    ->assertRedirect(route('login'))
+                    ->assertSessionHasErrors('email');
+                $this->assertGuest();
+            }
+
+            $sixthResponse = $this->withServerVariables(['REMOTE_ADDR' => $ip])
+                ->from(route('login'))
+                ->post(route('login.store'), [
+                    'email' => $user->email,
+                    'password' => 'valid-secret-password',
+                ]);
+
+            $sixthResponse->assertStatus(429);
+            $this->assertGuest();
+        } finally {
+            RateLimiter::clear($throttleKey);
+            RateLimiter::clear($middlewareThrottleKey);
+        }
     }
 }

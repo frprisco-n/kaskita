@@ -46,9 +46,14 @@ The project follows a simple versioning approach during development.
 - Member payment proof upload and resubmission workflow with server-side file validation (JPG, JPEG, PNG, PDF up to 10 MB), GD-based PNG re-encoding sanitization, private local storage, and authorized proof access.
 - Admin payment review workflow with a pending-default queue, status filters, search, detail view with inline image preview and forced PDF download, private proof access, and transactional verification and rejection with mandatory rejection reasons.
 - Read-only member payment history page displaying all individual submission attempts across published bills with status filters, title search, pagination, verification timestamps, rejection reasons, and private proof links.
+- Dedicated `Admin\DashboardController` displaying five live KPIs (active and total members, active published bills, unpaid obligations count and amount, pending payment verifications, and verified income) alongside up to five newest pending payment previews.
+- Separate Financial Summary page (`Admin\FinancialSummaryController` at `GET /admin/financial-summary`) displaying global verified income, target, and unpaid obligation summaries together with a paginated per-bill breakdown free of row-multiplication double counting.
+- Automated Feature tests for Admin Dashboard and Financial Summary covering authorization, live KPI aggregation, pending preview ordering, global and per-bill decimal accuracy, pagination, and empty states.
 - Dedicated `Member\DashboardController` for the member dashboard displaying five personal KPIs (unpaid obligations and total amount, overdue obligations, obligations due within 7 days, pending payment verifications, and paid obligations with verified total), up to five priority unpaid bills ordered by earliest due date, and up to five most recent payment activities.
 - Member dashboard handling for missing and inactive member profiles with zeroed summaries and informative notices, alongside strict authenticated-member data isolation and privacy protection (excluding `proof_path`, reviewer identity, and unpublished or other members' records).
 - Automated Feature tests for Member Dashboard covering authorization, missing/inactive member profiles, data isolation, query parameter tampering, KPI calculations and due-date boundaries, decimal precision, priority bills and recent payment ordering/limits, and empty states.
+- End-to-end core application workflow Feature tests (`CoreApplicationWorkflowTest`) covering the complete multi-actor dues lifecycle (member creation, draft bill editing and publication, proof upload, duplicate pending prevention, rejection, sanitized PNG resubmission, verification, and cross-module dashboard/financial summary consistency), member deactivation and reactivation lifecycle, and cross-module authorization/IDOR checks ensuring unchanged database and storage state.
+- Additional authentication hardening Feature tests covering authenticated root-to-home role redirects, Remember Me token persistence, and five-attempt login rate limiting (`429`).
 
 ### Changed
 - Extended the users table with role and active status.
@@ -60,6 +65,7 @@ The project follows a simple versioning approach during development.
 - Updated the shared Admin navigation and administrator dashboard to include Bill Management links.
 - Updated the member dashboard view to extend the shared Member layout and link to personal bills and payment history.
 - Updated the shared Admin navigation and administrator dashboard to include Payment Verification links.
+- Updated the `admin.dashboard` route to use `Admin\DashboardController@index`, added Financial Summary links to the shared Admin navigation and dashboard, and applied consistent center alignment across Admin Dashboard and Financial Summary cards.
 - Updated the `member.dashboard` route to use `Member\DashboardController@index` and enhanced the member dashboard Blade view with centered KPI cards, priority unpaid bills table, recent payment activity table, profile status notices, and centered quick navigation cards.
 
 ### Fixed

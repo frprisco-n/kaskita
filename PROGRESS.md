@@ -4,7 +4,7 @@ This document tracks the development progress of KasKita.
 
 ## Current Status
 
-**Phase:** Financial Summary & Dashboard (Task 5 Stage 2 — Member Dashboard Complete; Remaining Task 5 Stages In Progress)
+**Phase:** Financial Summary, Dashboard & Core Workflow Testing Complete (Task 5 Stages 1–3 Complete — Next: Finalization / Release Prep)
 
 **Overall Status:** In Progress
 
@@ -43,7 +43,8 @@ This document tracks the development progress of KasKita.
 - [x] Configure protected routes
 
 ### 5. Administrator Features
-- [ ] Administrator dashboard
+- [x] Administrator dashboard
+  - [x] Stage 1 — Dedicated `Admin\DashboardController` with five live KPIs (active/total members, active published bills, unpaid obligations count and amount, pending verification count, and verified income), up to 5 newest pending payment previews, centered KPI and quick navigation cards, and admin navigation updates
 - [x] Member management
 - [x] Bill management
   - [x] Stage 1 — Bill foundation, read-only list & detail views, search/filter/pagination, and admin navigation
@@ -53,7 +54,8 @@ This document tracks the development progress of KasKita.
 - [x] Payment verification
   - [x] Stage 3 — Admin review queue, private proof access, transactional verify/reject with mandatory rejection reason, and historical inactive-member review
 - [x] Payment history (admin payment list, status filters, search, and per-obligation submission history)
-- [ ] Financial summary
+- [x] Financial summary
+  - [x] Stage 1 — Dedicated `Admin\FinancialSummaryController` (`GET /admin/financial-summary`) with global verified income, target, and unpaid summaries, paginated per-bill financial breakdown without double counting, centered summary cards, and admin navbar navigation
 
 ### 6. Member Features
 - [x] Member dashboard
@@ -65,12 +67,13 @@ This document tracks the development progress of KasKita.
 
 ### 7. Testing & Finalization
 - [x] Configure dedicated MySQL testing database (`kaskita_test`)
-- [x] Test authentication
+- [x] Test authentication (login, logout, inactive account block, root-to-home role redirects, Remember Me token persistence, and 5-attempt login rate limiting)
 - [x] Test authorization (route-level RBAC and inactive session handling)
 - [x] Test database seeders
 - [x] Test member management (list, detail, create, edit, activate/deactivate, authorization, and transaction rollback)
 - [x] Test bill management (list, detail, create draft, edit draft, publish, authorization, readiness guards, and transaction rollback)
 - [x] Test payment submission and history (member bills, upload validation, PNG sanitization, private proof access, resubmission, payment history, authorization, and rollback)
 - [x] Test payment verification rules (admin review queue, private proof access, verify/reject transitions, rejection validation, inactive-member review, transaction rollback, and unique constraint handling)
-- [x] Test member dashboard (authorization, missing/inactive member profile handling, data isolation and query tampering protection, KPI calculations and due-date boundaries, decimal precision, priority bills and recent payments limits/ordering, and empty states — verified passing with 169 tests / 1954 assertions across the full suite)
-- [ ] Test core application workflows
+- [x] Test admin dashboard and financial summary (Stage 1 — authorization, five live KPIs, newest pending preview ordering, global and per-bill decimal summaries without double counting, pagination, and empty states)
+- [x] Test member dashboard (Stage 2 — authorization, missing/inactive member profile handling, data isolation and query tampering protection, KPI calculations and due-date boundaries, decimal precision, priority bills and recent payments limits/ordering, and empty states)
+- [x] Test core application workflows (Stage 3 — end-to-end dues lifecycle with PNG sanitization and cross-module KPI/summary consistency, member deactivation and reactivation lifecycle, cross-module authorization and IDOR checks leaving DB and storage unchanged, and authentication hardening; full test suite verified passing with 175 tests passed and 2383 assertions)

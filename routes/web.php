@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\FinancialSummaryController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Member\BillController as MemberBillController;
+use App\Http\Controllers\Member\DashboardController as MemberDashboardController;
 use App\Http\Controllers\Member\PaymentController as MemberPaymentController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -108,9 +109,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->prefix('member')
         ->name('member.')
         ->group(function () {
-            Route::get('/dashboard', function () {
-                return view('member.dashboard');
-            })->name('dashboard');
+            Route::get('/dashboard', [MemberDashboardController::class, 'index'])
+                ->name('dashboard');
 
             Route::get('/bills', [MemberBillController::class, 'index'])
                 ->name('bills.index');

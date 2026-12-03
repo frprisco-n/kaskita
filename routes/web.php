@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\BillController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\FinancialSummaryController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Member\BillController as MemberBillController;
@@ -34,9 +36,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->prefix('admin')
         ->name('admin.')
         ->group(function () {
-            Route::get('/dashboard', function () {
-                return view('admin.dashboard');
-            })->name('dashboard');
+            Route::get('/dashboard', [AdminDashboardController::class, 'index'])
+                ->name('dashboard');
+
+            Route::get('/financial-summary', [FinancialSummaryController::class, 'index'])
+                ->name('financial-summary.index');
 
             Route::get('/members', [MemberController::class, 'index'])
                 ->name('members.index');

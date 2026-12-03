@@ -39,6 +39,12 @@
                     >
                         Pembayaran
                     </a>
+                    <a
+                        href="{{ route('admin.financial-summary.index') }}"
+                        class="{{ request()->routeIs('admin.financial-summary.*') ? 'text-slate-900 underline underline-offset-4' : 'text-slate-600 hover:text-slate-900' }}"
+                    >
+                        Keuangan
+                    </a>
                 </nav>
             </div>
 

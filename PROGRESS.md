@@ -4,7 +4,7 @@ This document tracks the development progress of KasKita.
 
 ## Current Status
 
-**Phase:** Core Payment Workflows (Member Management, Bill Management, Payment Submission & Verification, and Payment History Complete — Next: Planning / TBD)
+**Phase:** Financial Summary & Dashboard (Task 5 Stage 2 — Member Dashboard Complete; Remaining Task 5 Stages In Progress)
 
 **Overall Status:** In Progress
 
@@ -56,7 +56,8 @@ This document tracks the development progress of KasKita.
 - [ ] Financial summary
 
 ### 6. Member Features
-- [ ] Member dashboard
+- [x] Member dashboard
+  - [x] Stage 2 — Dedicated `Member\DashboardController` and route, five personal KPIs (unpaid, overdue, due soon, pending verification, and paid), top 5 priority unpaid bills, 5 most recent payment activities, strict authenticated-member data isolation, missing/inactive member profile handling, and responsive UI with quick navigation
 - [x] View personal bills (Stage 1 — Member layout, published bill list/detail, status filters, pagination, and overdue indicator)
 - [x] Submit payment proof (Stage 2 — Server-validated upload, PNG sanitization, private local storage, and authorized proof access)
 - [x] View payment history (Stage 4 — Read-only cross-bill payment history with status filters, search, and pagination)
@@ -71,4 +72,5 @@ This document tracks the development progress of KasKita.
 - [x] Test bill management (list, detail, create draft, edit draft, publish, authorization, readiness guards, and transaction rollback)
 - [x] Test payment submission and history (member bills, upload validation, PNG sanitization, private proof access, resubmission, payment history, authorization, and rollback)
 - [x] Test payment verification rules (admin review queue, private proof access, verify/reject transitions, rejection validation, inactive-member review, transaction rollback, and unique constraint handling)
+- [x] Test member dashboard (authorization, missing/inactive member profile handling, data isolation and query tampering protection, KPI calculations and due-date boundaries, decimal precision, priority bills and recent payments limits/ordering, and empty states — verified passing with 169 tests / 1954 assertions across the full suite)
 - [ ] Test core application workflows

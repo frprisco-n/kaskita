@@ -54,6 +54,8 @@ The project follows a simple versioning approach during development.
 - Automated Feature tests for Member Dashboard covering authorization, missing/inactive member profiles, data isolation, query parameter tampering, KPI calculations and due-date boundaries, decimal precision, priority bills and recent payment ordering/limits, and empty states.
 - End-to-end core application workflow Feature tests (`CoreApplicationWorkflowTest`) covering the complete multi-actor dues lifecycle (member creation, draft bill editing and publication, proof upload, duplicate pending prevention, rejection, sanitized PNG resubmission, verification, and cross-module dashboard/financial summary consistency), member deactivation and reactivation lifecycle, and cross-module authorization/IDOR checks ensuring unchanged database and storage state.
 - Additional authentication hardening Feature tests covering authenticated root-to-home role redirects, Remember Me token persistence, and five-attempt login rate limiting (`429`).
+- Reusable `x-brand-logo` Blade SVG component featuring the dark-navy `KK` monogram, emerald accent dot, and `KasKita` wordmark.
+- Local `Instrument Sans` font integration (`@fontsource/instrument-sans`, weights 400, 500, and 600) bundled through Vite, along with base-layer pointer-cursor affordances and `prefers-reduced-motion` CSS support.
 
 ### Changed
 - Extended the users table with role and active status.
@@ -67,6 +69,8 @@ The project follows a simple versioning approach during development.
 - Updated the shared Admin navigation and administrator dashboard to include Payment Verification links.
 - Updated the `admin.dashboard` route to use `Admin\DashboardController@index`, added Financial Summary links to the shared Admin navigation and dashboard, and applied consistent center alignment across Admin Dashboard and Financial Summary cards.
 - Updated the `member.dashboard` route to use `Member\DashboardController@index` and enhanced the member dashboard Blade view with centered KPI cards, priority unpaid bills table, recent payment activity table, profile status notices, and centered quick navigation cards.
+- Redesigned the login page with a responsive Frameless Editorial Two-Zone Light Canvas layout across desktop, tablet, and mobile while preserving all Laravel Fortify authentication contracts, adding WCAG-aligned input contrast, unified stroke iconography, password visibility toggle, accessible error association, 44x44px touch targets, and BFCache-safe submit loading state (`39b420b`).
+- Updated `AuthenticationTest` with `withoutVite()` and redesigned login page structure assertions (full suite verified at 175 tests passed and 2389 assertions).
 
 ### Fixed
 - Prevented inactive accounts from logging in.

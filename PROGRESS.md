@@ -4,7 +4,7 @@ This document tracks the development progress of KasKita.
 
 ## Current Status
 
-**Phase:** Financial Summary, Dashboard & Core Workflow Testing Complete (Task 5 Stages 1–3 Complete — Next: Finalization / Release Prep)
+**Phase:** Login Page UI Redesign Complete (Task 5 Stages 1-3 & Task 6 Complete; Next: Finalization / Release Prep)
 
 **Overall Status:** In Progress
 
@@ -38,6 +38,7 @@ This document tracks the development progress of KasKita.
 
 ### 4. Authentication & Authorization
 - [x] Implement authentication
+  - [x] Task 6: Login Page UI Polish & Redesign (`39b420b`) with Frameless Editorial Two-Zone Light Canvas layout, reusable `x-brand-logo` SVG component, local `Instrument Sans` bundling via Vite, responsive desktop/tablet/mobile reflow, WCAG contrast/accessibility and form interaction improvements, preserved Fortify authentication contract, Vite build passing, and Final Read-Only Audit PASS
 - [x] Implement administrator and member roles
 - [x] Implement role-based access control
 - [x] Configure protected routes
@@ -67,7 +68,7 @@ This document tracks the development progress of KasKita.
 
 ### 7. Testing & Finalization
 - [x] Configure dedicated MySQL testing database (`kaskita_test`)
-- [x] Test authentication (login, logout, inactive account block, root-to-home role redirects, Remember Me token persistence, and 5-attempt login rate limiting)
+- [x] Test authentication (login, logout, inactive account block, root-to-home role redirects, Remember Me token persistence, 5-attempt login rate limiting, and redesigned login page form structure checks with `withoutVite` compatibility)
 - [x] Test authorization (route-level RBAC and inactive session handling)
 - [x] Test database seeders
 - [x] Test member management (list, detail, create, edit, activate/deactivate, authorization, and transaction rollback)
@@ -76,4 +77,4 @@ This document tracks the development progress of KasKita.
 - [x] Test payment verification rules (admin review queue, private proof access, verify/reject transitions, rejection validation, inactive-member review, transaction rollback, and unique constraint handling)
 - [x] Test admin dashboard and financial summary (Stage 1 — authorization, five live KPIs, newest pending preview ordering, global and per-bill decimal summaries without double counting, pagination, and empty states)
 - [x] Test member dashboard (Stage 2 — authorization, missing/inactive member profile handling, data isolation and query tampering protection, KPI calculations and due-date boundaries, decimal precision, priority bills and recent payments limits/ordering, and empty states)
-- [x] Test core application workflows (Stage 3 — end-to-end dues lifecycle with PNG sanitization and cross-module KPI/summary consistency, member deactivation and reactivation lifecycle, cross-module authorization and IDOR checks leaving DB and storage unchanged, and authentication hardening; full test suite verified passing with 175 tests passed and 2383 assertions)
+- [x] Test core application workflows (Stage 3 — end-to-end dues lifecycle with PNG sanitization and cross-module KPI/summary consistency, member deactivation and reactivation lifecycle, cross-module authorization and IDOR checks leaving DB and storage unchanged, and authentication hardening; full test suite re-verified passing after Task 6 with 175 tests passed and 2389 assertions)

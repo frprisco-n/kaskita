@@ -12,12 +12,25 @@ class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+    }
+
     public function test_guest_can_access_login_page(): void
     {
         $response = $this->get(route('login'));
 
         $response->assertOk();
         $response->assertViewIs('auth.login');
+        $response->assertSee('KasKita');
+        $response->assertSee('Masuk');
+        $response->assertSee('name="email"', false);
+        $response->assertSee('name="password"', false);
+        $response->assertSee('name="remember"', false);
+        $response->assertSee('type="button"', false);
     }
 
     public function test_guest_is_redirected_to_login_when_accessing_home(): void

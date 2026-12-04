@@ -1,3 +1,5 @@
+@use('App\Support\RupiahFormatter')
+
 @extends('layouts.member')
 
 @section('title', 'Dashboard Anggota')
@@ -32,7 +34,7 @@
                 <p class="text-xs font-medium uppercase tracking-wide text-slate-600">Belum Dibayar</p>
                 <p class="mt-2 text-2xl font-semibold text-amber-700">{{ $summary['unpaid_obligations_count'] }}</p>
                 <p class="mt-1 text-xs text-slate-600">
-                    Total {{ $formatRupiah($summary['unpaid_obligations_amount']) }}
+                    Total {{ RupiahFormatter::format($summary['unpaid_obligations_amount']) }}
                 </p>
             </div>
 
@@ -58,7 +60,7 @@
                 <p class="text-xs font-medium uppercase tracking-wide text-slate-600">Sudah Lunas</p>
                 <p class="mt-2 text-2xl font-semibold text-emerald-700">{{ $summary['paid_obligations_count'] }}</p>
                 <p class="mt-1 text-xs text-slate-600">
-                    Terverifikasi {{ $formatRupiah($summary['verified_paid_amount']) }}
+                    Terverifikasi {{ RupiahFormatter::format($summary['verified_paid_amount']) }}
                 </p>
             </div>
         </div>
@@ -130,7 +132,7 @@
                                         </div>
                                     </td>
                                     <td class="whitespace-nowrap px-6 py-3 font-medium text-slate-900">
-                                        {{ $formatRupiah((string) $bill->amount) }}
+                                        {{ RupiahFormatter::format((string) $bill->amount) }}
                                     </td>
                                     <td class="whitespace-nowrap px-6 py-3">
                                         @if ($latestPayment === null)
@@ -214,7 +216,7 @@
                                         {{ $payment->billMember?->bill?->title ?? '-' }}
                                     </td>
                                     <td class="whitespace-nowrap px-6 py-3 font-medium text-slate-900">
-                                        {{ $formatRupiah((string) $payment->amount) }}
+                                        {{ RupiahFormatter::format((string) $payment->amount) }}
                                     </td>
                                     <td class="whitespace-nowrap px-6 py-3">
                                         @if ($payment->status === 'verified')

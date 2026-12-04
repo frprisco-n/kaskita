@@ -1,3 +1,5 @@
+@use('App\Support\RupiahFormatter')
+
 @extends('layouts.member')
 
 @section('title', 'Tagihan Saya')
@@ -87,7 +89,7 @@
                                         {{ $bill->title }}
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3 text-slate-900">
-                                        Rp {{ number_format((float) $bill->amount, 0, ',', '.') }}
+                                        {{ RupiahFormatter::format((string) $bill->amount) }}
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3 text-slate-600">
                                         <div class="flex flex-wrap items-center gap-2">

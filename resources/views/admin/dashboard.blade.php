@@ -1,3 +1,5 @@
+@use('App\Support\RupiahFormatter')
+
 @extends('layouts.admin')
 
 @section('title', 'Dashboard Admin')
@@ -30,7 +32,7 @@
                 <p class="text-xs font-medium uppercase tracking-wide text-slate-600">Kewajiban Belum Dibayar</p>
                 <p class="mt-2 text-2xl font-semibold text-amber-700">{{ $summary['unpaid_obligations_count'] }}</p>
                 <p class="mt-1 text-xs text-slate-600">
-                    Total {{ $formatRupiah($summary['unpaid_obligations_amount']) }}
+                    Total {{ RupiahFormatter::format($summary['unpaid_obligations_amount']) }}
                 </p>
             </div>
 
@@ -50,7 +52,7 @@
             <div class="flex flex-col items-center justify-center rounded-lg border border-emerald-200 bg-white p-5 text-center">
                 <p class="text-xs font-medium uppercase tracking-wide text-slate-600">Pemasukan Terverifikasi</p>
                 <p class="mt-2 text-2xl font-semibold text-emerald-700">
-                    {{ $formatRupiah($summary['verified_income_amount']) }}
+                    {{ RupiahFormatter::format($summary['verified_income_amount']) }}
                 </p>
                 <p class="mt-1 text-xs text-slate-600">
                     {{ $summary['verified_payments_count'] }} transaksi terverifikasi
@@ -112,7 +114,7 @@
                                         {{ $bill?->title ?? '-' }}
                                     </td>
                                     <td class="whitespace-nowrap px-6 py-3 font-medium text-slate-900">
-                                        {{ $formatRupiah((string) $payment->amount) }}
+                                        {{ RupiahFormatter::format((string) $payment->amount) }}
                                     </td>
                                     <td class="whitespace-nowrap px-6 py-3 text-right">
                                         <a

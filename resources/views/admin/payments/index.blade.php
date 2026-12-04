@@ -1,3 +1,5 @@
+@use('App\Support\RupiahFormatter')
+
 @extends('layouts.admin')
 
 @section('title', 'Pengajuan Pembayaran')
@@ -120,7 +122,7 @@
                                         @endif
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
-                                        Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}
+                                        {{ RupiahFormatter::format((string) $payment->amount) }}
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3">
                                         @if ($payment->status === 'verified')

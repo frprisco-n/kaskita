@@ -1,3 +1,5 @@
+@use('App\Support\RupiahFormatter')
+
 @extends('layouts.admin')
 
 @section('title', 'Detail Tagihan')
@@ -48,7 +50,7 @@
                 <div class="grid grid-cols-1 gap-1 px-6 py-4 sm:grid-cols-3 sm:gap-4">
                     <dt class="font-medium text-slate-600">Nominal</dt>
                     <dd class="font-medium text-slate-900 sm:col-span-2">
-                        Rp {{ number_format((float) $bill->amount, 0, ',', '.') }}
+                        {{ RupiahFormatter::format((string) $bill->amount) }}
                     </dd>
                 </div>
 

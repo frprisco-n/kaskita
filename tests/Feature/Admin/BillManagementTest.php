@@ -721,8 +721,66 @@ class BillManagementTest extends TestCase
             ->assertRedirect(route('admin.bills.create'))
             ->assertSessionHasErrors('amount');
 
+        $this->actingAs($admin)
+            ->from(route('admin.bills.create'))
+            ->post(route('admin.bills.store'), [
+                'title' => 'Nominal Eksponen Batas',
+                'amount' => '1e1000',
+                'due_date' => now()->toDateString(),
+                'member_ids' => [$member->id],
+            ])
+            ->assertRedirect(route('admin.bills.create'))
+            ->assertSessionHasErrors('amount');
+
         $this->assertDatabaseCount('bills', 0);
         $this->assertDatabaseCount('bill_members', 0);
+    }
+
+    public function test_bill_amount_validation_rejects_extreme_exponent_inputs_on_store_and_update(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $member = Member::factory()->create(['membership_status' => 'active']);
+
+        foreach (['1e1000', '1e1000000'] as $extremeAmount) {
+            $this->actingAs($admin)
+                ->from(route('admin.bills.create'))
+                ->post(route('admin.bills.store'), [
+                    'title' => 'Tagihan Eksponen Ekstrem',
+                    'amount' => $extremeAmount,
+                    'due_date' => now()->toDateString(),
+                    'member_ids' => [$member->id],
+                ])
+                ->assertRedirect(route('admin.bills.create'))
+                ->assertSessionHasErrors(['amount'])
+                ->assertSessionDoesntHaveErrors(['title', 'due_date', 'member_ids']);
+        }
+
+        $this->assertDatabaseCount('bills', 0);
+
+        $draftBill = Bill::factory()->for($admin, 'creator')->create([
+            'title' => 'Draft Uji Eksponen',
+            'amount' => '50000.00',
+            'due_date' => now()->addDays(5)->toDateString(),
+        ]);
+        BillMember::factory()->for($draftBill)->for($member)->create();
+
+        foreach (['1e1000', '1e1000000'] as $extremeAmount) {
+            $this->actingAs($admin)
+                ->from(route('admin.bills.edit', $draftBill))
+                ->put(route('admin.bills.update', $draftBill), [
+                    'title' => 'Draft Uji Eksponen Diubah',
+                    'amount' => $extremeAmount,
+                    'due_date' => now()->addDays(7)->toDateString(),
+                    'member_ids' => [$member->id],
+                ])
+                ->assertRedirect(route('admin.bills.edit', $draftBill))
+                ->assertSessionHasErrors(['amount'])
+                ->assertSessionDoesntHaveErrors(['title', 'due_date', 'member_ids']);
+        }
+
+        $draftBill->refresh();
+        $this->assertSame('Draft Uji Eksponen', $draftBill->title);
+        $this->assertSame('50000.00', (string) $draftBill->amount);
     }
 
     public function test_bill_member_creation_failure_rolls_back_created_bill_and_recipients(): void

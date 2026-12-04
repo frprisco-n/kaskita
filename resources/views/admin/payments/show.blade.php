@@ -1,3 +1,5 @@
+@use('App\Support\RupiahFormatter')
+
 @extends('layouts.admin')
 
 @section('title', 'Detail Pengajuan Pembayaran')
@@ -55,7 +57,7 @@
                 <div class="grid grid-cols-1 gap-1 px-6 py-4 sm:grid-cols-3 sm:gap-4">
                     <dt class="font-medium text-slate-600">Nominal Pembayaran</dt>
                     <dd class="font-medium text-slate-900 sm:col-span-2">
-                        Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}
+                        {{ RupiahFormatter::format((string) $payment->amount) }}
                     </dd>
                 </div>
 
@@ -125,7 +127,7 @@
                         <dt class="font-medium text-slate-600">Nominal Tagihan</dt>
                         <dd class="font-medium text-slate-900 sm:col-span-2">
                             @if ($bill)
-                                Rp {{ number_format((float) $bill->amount, 0, ',', '.') }}
+                                {{ RupiahFormatter::format((string) $bill->amount) }}
                             @else
                                 -
                             @endif
@@ -256,7 +258,7 @@
                 <div class="rounded-lg border border-emerald-200 bg-white p-6">
                     <h2 class="text-base font-semibold text-slate-900">Verifikasi Pembayaran</h2>
                     <p class="mt-1 text-sm text-slate-600">
-                        Pastikan dana sebesar Rp {{ number_format((float) $payment->amount, 0, ',', '.') }} telah benar-benar diterima organisasi.
+                        Pastikan dana sebesar {{ RupiahFormatter::format((string) $payment->amount) }} telah benar-benar diterima organisasi.
                         Menyetujui pengajuan ini akan mengubah status pembayaran menjadi Terverifikasi dan kewajiban anggota menjadi Lunas.
                     </p>
 

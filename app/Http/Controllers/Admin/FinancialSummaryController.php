@@ -73,31 +73,6 @@ class FinancialSummaryController extends Controller
         return view('admin.financial-summary.index', [
             'summary' => $summary,
             'bills' => $bills,
-            'formatRupiah' => $this->formatRupiah(...),
         ]);
-    }
-
-    private function formatRupiah(string $decimalAmount): string
-    {
-        $normalized = trim($decimalAmount);
-        $isNegative = str_starts_with($normalized, '-');
-
-        if ($isNegative) {
-            $normalized = substr($normalized, 1);
-        }
-
-        [$integerPart, $fractionPart] = array_pad(explode('.', $normalized, 2), 2, '00');
-        $integerPart = ltrim($integerPart, '0');
-        $integerPart = $integerPart === '' ? '0' : $integerPart;
-        $fractionPart = str_pad(substr($fractionPart, 0, 2), 2, '0');
-
-        $formattedInteger = (string) preg_replace('/\B(?=(\d{3})+(?!\d))/', '.', $integerPart);
-        $prefix = $isNegative ? '-Rp ' : 'Rp ';
-
-        if ($fractionPart === '00') {
-            return $prefix.$formattedInteger;
-        }
-
-        return $prefix.$formattedInteger.','.$fractionPart;
     }
 }

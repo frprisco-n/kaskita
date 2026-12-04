@@ -56,6 +56,10 @@ The project follows a simple versioning approach during development.
 - Additional authentication hardening Feature tests covering authenticated root-to-home role redirects, Remember Me token persistence, and five-attempt login rate limiting (`429`).
 - Reusable `x-brand-logo` Blade SVG component featuring the dark-navy `KK` monogram, emerald accent dot, and `KasKita` wordmark.
 - Local `Instrument Sans` font integration (`@fontsource/instrument-sans`, weights 400, 500, and 600) bundled through Vite, along with base-layer pointer-cursor affordances and `prefers-reduced-motion` CSS support.
+- Centralized stateless string-based `App\Support\RupiahFormatter` for exact Rupiah formatting without floating-point conversion, along with Unit tests (`RupiahFormatterTest`) and cross-page Feature consistency tests (`RupiahFormattingConsistencyTest`).
+- Timezone configuration Feature tests (`TimezoneConfigurationTest`) verifying default `Asia/Jakarta` and `+07:00` alignment, active MySQL `@@session.time_zone` on fresh connections, early-morning WIB (`00:30 WIB`) due-date and publish-readiness boundaries, member dashboard classification, and exact `UNIX_TIMESTAMP()` UTC epoch parity through Eloquent.
+- Regression tests in `BillManagementTest` ensuring extreme scientific-notation numeric inputs (`1e1000` and `1e1000000`) are safely rejected on both `admin.bills.store` and `admin.bills.update`.
+- Production-safe `DatabaseSeeder` coverage in `SeederTest` verifying admin-only seeding and fail-safe rejection when `KASKITA_ADMIN_PASSWORD` is missing.
 
 ### Changed
 - Extended the users table with role and active status.
@@ -71,11 +75,17 @@ The project follows a simple versioning approach during development.
 - Updated the `member.dashboard` route to use `Member\DashboardController@index` and enhanced the member dashboard Blade view with centered KPI cards, priority unpaid bills table, recent payment activity table, profile status notices, and centered quick navigation cards.
 - Redesigned the login page with a responsive Frameless Editorial Two-Zone Light Canvas layout across desktop, tablet, and mobile while preserving all Laravel Fortify authentication contracts, adding WCAG-aligned input contrast, unified stroke iconography, password visibility toggle, accessible error association, 44x44px touch targets, and BFCache-safe submit loading state (`39b420b`).
 - Updated `AuthenticationTest` with `withoutVite()` and redesigned login page structure assertions (full suite verified at 175 tests passed and 2389 assertions).
+- Patched Composer security advisories in `composer.lock` (`laravel/framework` `v13.43.0` -> `v13.45.0`, `symfony/http-foundation` and `symfony/http-kernel` and `symfony/serializer` `v8.1.11` -> `v8.1.13`, `symfony/mailer` `v8.1.10` -> `v8.1.12`, and `symfony/routing` `v8.1.11` -> `v8.1.12`), resolving all 8 advisories with zero `composer.json` changes.
+- Updated `DatabaseSeeder` to delegate exclusively to `AdminUserSeeder`, removing the default `test@example.com` factory stub and `require-dev` Faker dependency during seeding.
+- Made application timezone configurable via `env('APP_TIMEZONE', 'Asia/Jakarta')` in `config/app.php` and MySQL/MariaDB session timezone configurable via `env('DB_TIMEZONE', '+07:00')` in `config/database.php`, and updated `.env.example` with `APP_NAME=KasKita`, `APP_TIMEZONE=Asia/Jakarta`, `DB_TIMEZONE=+07:00`, and HTTPS `SESSION_SECURE_COOKIE` guidance.
+- Replaced duplicate controller `formatRupiah()` methods and float-casting `number_format()` calls across 10 Admin and Member Blade views with `App\Support\RupiahFormatter`.
+- Updated `README.md` with actual MVP features, tech stack, upload runtime requirements (distinguishing local setup from 10 MB upload server limits), `APP_TIMEZONE`/`DB_TIMEZONE` alignment rules, seeding rules, `kaskita_test` testing instructions, and a production deployment checklist (full test suite verified at 209 tests passed and 2522 assertions).
 
 ### Fixed
 - Prevented inactive accounts from logging in.
 - Prevented inactive accounts from accessing protected routes through existing sessions.
 - Fixed mass-assignment issue in `AdminUserSeeder` and `TestMemberSeeder` so non-fillable `role` and `is_active` fields are explicitly persisted.
+- Fixed inconsistent Rupiah decimal rounding across Admin and Member bill and payment views so fractional amounts render consistently with Dashboard and Financial Summary pages.
 
 ---
 

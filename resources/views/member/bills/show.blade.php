@@ -1,3 +1,5 @@
+@use('App\Support\RupiahFormatter')
+
 @extends('layouts.member')
 
 @section('title', 'Detail Tagihan')
@@ -37,7 +39,7 @@
                 <div class="grid grid-cols-1 gap-1 px-6 py-4 sm:grid-cols-3 sm:gap-4">
                     <dt class="font-medium text-slate-600">Nominal Tagihan</dt>
                     <dd class="font-medium text-slate-900 sm:col-span-2">
-                        Rp {{ number_format((float) $bill->amount, 0, ',', '.') }}
+                        {{ RupiahFormatter::format((string) $bill->amount) }}
                     </dd>
                 </div>
 
@@ -105,7 +107,7 @@
                     {{ $latestPayment?->status === 'rejected' ? 'Kirim Ulang Bukti Pembayaran' : 'Kirim Bukti Pembayaran' }}
                 </h2>
                 <p class="mt-1 text-sm text-slate-600">
-                    Unggah bukti pembayaran sebesar Rp {{ number_format((float) $bill->amount, 0, ',', '.') }}.
+                    Unggah bukti pembayaran sebesar {{ RupiahFormatter::format((string) $bill->amount) }}.
                     Pengajuan akan berstatus menunggu verifikasi hingga diperiksa secara manual oleh administrator.
                 </p>
 
@@ -204,7 +206,7 @@
                                         {{ $payment->created_at?->format('d M Y H:i') ?? '-' }}
                                     </td>
                                     <td class="whitespace-nowrap px-6 py-3 font-medium text-slate-900">
-                                        Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}
+                                        {{ RupiahFormatter::format((string) $payment->amount) }}
                                     </td>
                                     <td class="whitespace-nowrap px-6 py-3">
                                         @if ($payment->status === 'verified')

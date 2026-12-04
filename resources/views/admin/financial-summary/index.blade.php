@@ -1,3 +1,5 @@
+@use('App\Support\RupiahFormatter')
+
 @extends('layouts.admin')
 
 @section('title', 'Ringkasan Keuangan')
@@ -15,7 +17,7 @@
             <div class="flex flex-col items-center justify-center rounded-lg border border-slate-200 bg-white p-6 text-center">
                 <p class="text-xs font-medium uppercase tracking-wide text-slate-600">Total Target Tagihan Terbit</p>
                 <p class="mt-2 text-2xl font-semibold text-slate-900">
-                    {{ $formatRupiah($summary['total_target_amount']) }}
+                    {{ RupiahFormatter::format($summary['total_target_amount']) }}
                 </p>
                 <p class="mt-1 text-xs text-slate-600">
                     {{ $summary['paid_obligations_count'] + $summary['unpaid_obligations_count'] }} kewajiban aktif pada tagihan dipublikasikan
@@ -25,7 +27,7 @@
             <div class="flex flex-col items-center justify-center rounded-lg border border-emerald-200 bg-white p-6 text-center">
                 <p class="text-xs font-medium uppercase tracking-wide text-slate-600">Total Pemasukan Terverifikasi</p>
                 <p class="mt-2 text-2xl font-semibold text-emerald-700">
-                    {{ $formatRupiah($summary['total_verified_income']) }}
+                    {{ RupiahFormatter::format($summary['total_verified_income']) }}
                 </p>
                 <p class="mt-1 text-xs text-slate-600">
                     {{ $summary['verified_payments_count'] }} pembayaran berstatus terverifikasi
@@ -35,7 +37,7 @@
             <div class="flex flex-col items-center justify-center rounded-lg border border-amber-200 bg-white p-6 text-center">
                 <p class="text-xs font-medium uppercase tracking-wide text-slate-600">Total Kewajiban Belum Dibayar</p>
                 <p class="mt-2 text-2xl font-semibold text-amber-700">
-                    {{ $formatRupiah($summary['total_unpaid_amount']) }}
+                    {{ RupiahFormatter::format($summary['total_unpaid_amount']) }}
                 </p>
                 <p class="mt-1 text-xs text-slate-600">
                     {{ $summary['unpaid_obligations_count'] }} kewajiban belum lunas pada tagihan terbit
@@ -97,13 +99,13 @@
                                         {{ (int) $bill->unpaid_count }}
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3 text-right text-slate-900">
-                                        {{ $formatRupiah((string) $bill->target_amount) }}
+                                        {{ RupiahFormatter::format((string) $bill->target_amount) }}
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3 text-right font-medium text-emerald-700">
-                                        {{ $formatRupiah((string) $bill->verified_income) }}
+                                        {{ RupiahFormatter::format((string) $bill->verified_income) }}
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3 text-right font-medium text-amber-700">
-                                        {{ $formatRupiah((string) $bill->unpaid_amount) }}
+                                        {{ RupiahFormatter::format((string) $bill->unpaid_amount) }}
                                     </td>
                                 </tr>
                             @endforeach

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Member;
 use App\Models\User;
 use Database\Seeders\AdminUserSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\TestMemberSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -137,6 +138,42 @@ class SeederTest extends TestCase
             $this->fail('Expected RuntimeException was not thrown.');
         } catch (RuntimeException $exception) {
             $this->assertSame('KASKITA_TEST_MEMBER_PASSWORD is not configured.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('members', 0);
+    }
+
+    public function test_database_seeder_runs_only_admin_user_seeder_without_dummy_accounts(): void
+    {
+        config()->set('kaskita.seed_admin_password', 'secret-admin-pass');
+        config()->set('kaskita.seed_test_member_password', 'secret-member-pass');
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('members', 0);
+        $this->assertDatabaseMissing('users', ['email' => 'test@example.com']);
+        $this->assertDatabaseMissing('users', ['email' => 'member@kaskita.test']);
+
+        $admin = User::where('email', 'admin@kaskita.test')->first();
+
+        $this->assertNotNull($admin);
+        $this->assertSame('KasKita Admin', $admin->name);
+        $this->assertSame('admin', $admin->role);
+        $this->assertTrue($admin->is_active);
+        $this->assertTrue(Hash::check('secret-admin-pass', $admin->password));
+    }
+
+    public function test_database_seeder_throws_exception_when_admin_password_is_missing(): void
+    {
+        config()->set('kaskita.seed_admin_password', null);
+
+        try {
+            $this->seed(DatabaseSeeder::class);
+            $this->fail('Expected RuntimeException was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('KASKITA_ADMIN_PASSWORD is not configured.', $exception->getMessage());
         }
 
         $this->assertDatabaseCount('users', 0);
